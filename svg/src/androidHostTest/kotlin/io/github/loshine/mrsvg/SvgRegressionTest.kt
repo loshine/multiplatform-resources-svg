@@ -14,6 +14,8 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Group
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -27,6 +29,58 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun resizedUseInNestedViewportMatchesFreshGradientAndClip() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+                <defs>
+                    <linearGradient id="g">
+                        <stop offset="0" stop-color="red"/>
+                        <stop offset="1" stop-color="blue"/>
+                    </linearGradient>
+                    <clipPath id="clip" clipPathUnits="objectBoundingBox">
+                        <rect width="0.75" height="0.8"/>
+                    </clipPath>
+                    <rect id="bar" width="100%" height="100%" fill="url(#g)" clip-path="url(#clip)"/>
+                </defs>
+                <svg x="10%" y="10%" width="80%" height="80%">
+                    <use href="#bar"/>
+                </svg>
+            </svg>
+            """
+        assertResizesMatchFreshDocument(xml.toByteArray())
+    }
+
+    @Test
+    fun resizedSvgzKeepsSynthesizedViewBox() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="16">
+                <circle cx="12" cy="8" r="7" fill="red"/>
+            </svg>
+            """
+        val compressed = ByteArrayOutputStream()
+        GZIPOutputStream(compressed).use { it.write(xml.toByteArray()) }
+        assertResizesMatchFreshDocument(compressed.toByteArray())
+    }
+
+    private fun assertResizesMatchFreshDocument(bytes: ByteArray) {
+        val shared = AndroidSvgDecoder.decode(bytes)
+        for ((width, height) in listOf(32 to 48, 96 to 48, 96 to 24, 96 to 24, 32 to 48)) {
+            fun pixels(document: SvgDocument): IntArray {
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                document.renderToCanvas(Canvas(bitmap), width.toFloat(), height.toFloat())
+                return IntArray(width * height).also {
+                    bitmap.getPixels(it, 0, width, 0, 0, width, height)
+                }
+            }
+            val expected = pixels(AndroidSvgDecoder.decode(bytes))
+            assertEquals(true, expected.any { it != Color.TRANSPARENT })
+            assertContentEquals(expected, pixels(shared), "${width}x$height")
+        }
+    }
+
     @Test
     fun plainTextAndWhitespaceFollowXmlSpaceAcrossSpans() {
         val xml =

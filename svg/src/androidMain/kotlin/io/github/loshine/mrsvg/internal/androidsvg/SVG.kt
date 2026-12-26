@@ -50,6 +50,23 @@ internal class SVG private constructor(private val base: SVGBase) {
     fun renderToCanvas(canvas: Canvas, renderOptions: RenderOptions = RenderOptions()) =
         base.renderToCanvas(canvas, renderOptions)
 
+    /** Discard geometry computed for the previous viewport, including referenced definitions. */
+    fun clearBoundingBoxes() {
+        val root = base.rootElement ?: return
+        root.boundingBox = null
+        val pending = ArrayDeque<SVGBase.SvgConditionalContainer>()
+        pending.addLast(root)
+        while (pending.isNotEmpty()) {
+            val parent = pending.removeLast()
+            for (child in parent.children) {
+                // Inherited pattern children are already visited through their original parent.
+                if (child !is SVGBase.SvgElement || child.parent !== parent) continue
+                child.boundingBox = null
+                if (child is SVGBase.SvgConditionalContainer) pending.addLast(child)
+            }
+        }
+    }
+
     /**
      * The contents of the `<title>` element in the SVG document, or an empty string.
      *
