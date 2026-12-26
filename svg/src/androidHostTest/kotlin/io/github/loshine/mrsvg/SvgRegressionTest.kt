@@ -5,9 +5,12 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Size
+import io.github.loshine.mrsvg.internal.androidsvg.RenderOptions
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.CSSFontVariationSettings
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Box
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Group
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
@@ -24,6 +27,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun transformedBoundsStayLocalToEachParent() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                <g transform="translate(10 20)">
+                    <rect width="6" height="4" transform="matrix(1 1 -1 1 10 4)"/>
+                    <rect width="3" height="4" transform="matrix(-2 0 0 1 30 2)"/>
+                </g>
+                <rect x="2" y="4" width="3" height="2"/>
+            </svg>
+            """
+        val doc = SVGParserImpl(false, null).parseStream(xml.byteInputStream())
+        val canvas = Canvas(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888))
+        doc.renderToCanvas(canvas, RenderOptions())
+
+        val root = doc.rootElement!!
+        val group = root.children.first() as Group
+        assertEquals(Box(6f, 2f, 24f, 12f), group.boundingBox)
+        assertEquals(Box(2f, 4f, 38f, 30f), root.boundingBox)
+    }
+
     @Test
     fun onlyExplicitZeroRootLengthsSuppressAValidViewBox() {
         fun decode(dimensions: String): SvgDocument {

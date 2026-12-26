@@ -193,18 +193,17 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
         fun toRectF() = RectF(minX, minY, maxX, maxY)
 
         /** Enlarges this box so that it contains [other]. */
-        fun union(other: Box) {
-            val maxX = max(maxX, other.maxX)
-            val maxY = max(maxY, other.maxY)
-            minX = min(minX, other.minX)
-            minY = min(minY, other.minY)
+        fun union(other: Box) = union(other.minX, other.minY, other.maxX, other.maxY)
+
+        fun union(other: RectF) = union(other.left, other.top, other.right, other.bottom)
+
+        private fun union(left: Float, top: Float, right: Float, bottom: Float) {
+            val maxX = max(maxX, right)
+            val maxY = max(maxY, bottom)
+            minX = min(minX, left)
+            minY = min(minY, top)
             width = maxX - minX
             height = maxY - minY
-        }
-
-        companion object {
-            fun fromLimits(minX: Float, minY: Float, maxX: Float, maxY: Float) =
-                Box(minX, minY, maxX - minX, maxY - minY)
         }
     }
 

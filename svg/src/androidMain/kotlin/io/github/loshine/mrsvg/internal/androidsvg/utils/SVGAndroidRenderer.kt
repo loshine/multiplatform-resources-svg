@@ -141,6 +141,11 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
     /** Keeps track of current transform as we descend into element tree */
     private val matrixStack = ArrayDeque<Matrix>()
 
+    // Scratch values for a single bounds calculation. Only the resulting Box is retained.
+    private val childToParent = Matrix()
+    private val childMatrix = Matrix()
+    private val mappedBounds = RectF()
+
     /** The element that is treated as the target of the :target pseudo class */
     private var targetElement: SvgElementBase? = null
 
@@ -570,46 +575,23 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         val childBox = obj.boundingBox ?: return
 
         // Get the inverse of the child transform
-        val childToParent = Matrix()
         if (!matrixStack.last().invert(childToParent)) return
         // Now concatenate the parent's matrix to create a child-to-parent transform
-        childToParent.preConcat(canvasMatrix)
+        @Suppress("DEPRECATION") canvas.getMatrix(childMatrix)
+        childToParent.preConcat(childMatrix)
 
         // Update the parent bounding box with the transformed bbox
-        val box = mapBox(childBox, childToParent)
+        val bounds = mapBounds(childBox, childToParent)
         val parent = parentStack.last()
         val parentBox = parent.boundingBox
-        if (parentBox == null) parent.boundingBox = box else parentBox.union(box)
+        if (parentBox == null) parent.boundingBox = bounds.toBox() else parentBox.union(bounds)
     }
 
-    /** Returns the bounding box of a box after it was transformed */
-    private fun mapBox(box: Box, matrix: Matrix): Box {
-        val corners =
-            floatArrayOf(
-                box.minX,
-                box.minY,
-                box.maxX,
-                box.minY,
-                box.maxX,
-                box.maxY,
-                box.minX,
-                box.maxY,
-            )
-        matrix.mapPoints(corners)
-
-        var left = corners[0]
-        var top = corners[1]
-        var right = left
-        var bottom = top
-        for (i in 2..<corners.size step 2) {
-            val x = corners[i]
-            val y = corners[i + 1]
-            if (x < left) left = x
-            if (x > right) right = x
-            if (y < top) top = y
-            if (y > bottom) bottom = y
-        }
-        return Box.fromLimits(left, top, right, bottom)
+    /** Returns temporary bounds that are overwritten by the next call. */
+    private fun mapBounds(box: Box, matrix: Matrix): RectF {
+        mappedBounds.set(box.minX, box.minY, box.maxX, box.maxY)
+        matrix.mapRect(mappedBounds)
+        return mappedBounds
     }
 
     // ==============================================================================
@@ -3187,7 +3169,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
             // A pattern transform will affect the area we need to cover with the pattern.
             // So we need to alter the area bounding rectangle.
             val inverse = Matrix()
-            if (transform.invert(inverse)) patternArea = mapBox(patternArea, inverse)
+            if (transform.invert(inverse)) patternArea = mapBounds(patternArea, inverse).toBox()
         }
 
         // Calculate the pattern origin
