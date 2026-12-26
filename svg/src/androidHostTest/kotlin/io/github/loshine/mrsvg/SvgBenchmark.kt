@@ -13,13 +13,15 @@ import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
  * Run with `./gradlew :svg:testAndroidHostTest --rerun -PsvgBenchmark`. Compare medians on the same
- * host and JDK. Allocations cover the calling JVM thread only, excluding native graphics memory.
- * Timings are diagnostic and have no pass threshold.
+ * host and JDK. B/op covers only the calling JVM thread. Painter cases also report bitmap
+ * allocation sizes separately, outside the timed batches. Timings are diagnostic and have no pass
+ * threshold.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -103,6 +105,12 @@ class SvgBenchmark {
         resize("resize-svgz", svgz, 40)
         resize("resize-example", example, 10)
         resize("resize-64-paths", paths, 6)
+
+        val allocations = ManagementFactory.getThreadMXBean() as ThreadMXBean
+        PainterBenchmark(RuntimeEnvironment.getApplication()) {
+                allocations.currentThreadAllocatedBytes
+            }
+            .run()
     }
 
     private fun svg(body: String) =
