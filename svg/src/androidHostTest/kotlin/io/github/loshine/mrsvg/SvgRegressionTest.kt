@@ -3,9 +3,13 @@ package io.github.loshine.mrsvg
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -15,6 +19,15 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun lengthSuffixesPreserveUnitsAndScientificNotation() {
+        assertEquals(LengthUnit.px, SVGParserImpl.parseLength("1").unit)
+        assertEquals(125f, SVGParserImpl.parseLength("1.25e2").value)
+        assertEquals(LengthUnit.percent, SVGParserImpl.parseLength("5%").unit)
+        assertEquals(LengthUnit.cm, SVGParserImpl.parseLength("2CM").unit)
+        assertFailsWith<SVGParseException> { SVGParserImpl.parseLength("12zz") }
+    }
+
     @Test
     fun circularClipsIgnoreOnlyTheRecursiveReference() {
         for (definition in

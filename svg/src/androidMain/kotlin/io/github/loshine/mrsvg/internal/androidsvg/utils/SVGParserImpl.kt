@@ -1512,10 +1512,13 @@ internal class SVGParserImpl(
 
             val end: Int
             val unit: LengthUnit
-            if (value.last() == '%') {
+            val last = value.last()
+            if (last == '%') {
                 end = value.length - 1
                 unit = LengthUnit.percent
-            } else if (value.length > 2 && value.takeLast(2).all(Char::isLetter)) {
+            } else if (
+                value.length > 2 && last.isLetter() && value[value.lastIndex - 1].isLetter()
+            ) {
                 end = value.length - 2
                 val name = value.substring(end).lowercase()
                 unit =
