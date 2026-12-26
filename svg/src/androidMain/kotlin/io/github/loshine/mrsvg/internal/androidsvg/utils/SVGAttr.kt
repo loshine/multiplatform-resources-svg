@@ -1,0 +1,138 @@
+/*
+   Copyright 2013 Paul LeBeau, Cave Rock Software Ltd.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+package io.github.loshine.mrsvg.internal.androidsvg.utils
+
+/** Supported SVG attributes. The names are the ones used in SVG, with '_' instead of '-'. */
+internal enum class SVGAttr {
+    `class`,
+    clip,
+    clip_path,
+    clipPathUnits,
+    clip_rule,
+    color,
+    color_interpolation_filters,
+    cx,
+    cy,
+    direction,
+    dx,
+    dy,
+    fx,
+    fy,
+    fr,
+    d,
+    display,
+    fill,
+    fill_rule,
+    fill_opacity,
+    filter,
+    flood_color,
+    flood_opacity,
+    font,
+    font_family,
+    font_feature_settings,
+    font_size,
+    font_stretch,
+    font_width,
+    font_style,
+    font_weight,
+    font_kerning,
+    font_variant,
+    font_variant_ligatures,
+    font_variant_position,
+    font_variant_caps,
+    font_variant_numeric,
+    font_variant_east_asian,
+    font_variation_settings,
+    gradientTransform,
+    gradientUnits,
+    height,
+    href,
+    image_rendering,
+    isolation,
+    letter_spacing,
+    lighting_color,
+    marker,
+    marker_start,
+    marker_mid,
+    marker_end,
+    markerHeight,
+    markerUnits,
+    markerWidth,
+    mask,
+    maskContentUnits,
+    maskUnits,
+    media,
+    mix_blend_mode,
+    offset,
+    opacity,
+    orient,
+    overflow,
+    pathLength,
+    patternContentUnits,
+    patternTransform,
+    patternUnits,
+    points,
+    preserveAspectRatio,
+    r,
+    refX,
+    refY,
+    requiredFeatures,
+    requiredExtensions,
+    requiredFormats,
+    requiredFonts,
+    rx,
+    ry,
+    solid_color,
+    solid_opacity,
+    spreadMethod,
+    startOffset,
+    stop_color,
+    stop_opacity,
+    stroke,
+    stroke_dasharray,
+    stroke_dashoffset,
+    stroke_linecap,
+    stroke_linejoin,
+    stroke_miterlimit,
+    stroke_opacity,
+    stroke_width,
+    style,
+    systemLanguage,
+    text_anchor,
+    text_decoration,
+    transform,
+    type,
+    vector_effect,
+    viewBox,
+    width,
+    word_spacing,
+    x,
+    y,
+    x1,
+    y1,
+    x2,
+    y2,
+    viewport_fill,
+    viewport_fill_opacity,
+    visibility,
+    UNSUPPORTED;
+
+    companion object {
+        private val byName = entries.associateBy { it.name.replace('_', '-') }
+
+        fun fromString(name: String?): SVGAttr = byName[name] ?: UNSUPPORTED
+    }
+}

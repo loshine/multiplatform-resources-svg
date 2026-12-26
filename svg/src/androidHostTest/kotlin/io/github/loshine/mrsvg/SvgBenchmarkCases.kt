@@ -3,8 +3,8 @@ package io.github.loshine.mrsvg
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style
+import io.github.loshine.mrsvg.internal.androidsvg.utils.parseLength
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 
@@ -28,7 +28,7 @@ internal class SvgBenchmarkCases(
         }
         val lengths = arrayOf("123.456", "140", "16.75", "256.5")
         var index = 0
-        measure("length", 50_000) { SVGParserImpl.parseLength(lengths[index++ % lengths.size]) }
+        measure("length", 50_000) { parseLength(lengths[index++ % lengths.size]) }
 
         val path = """<path d="M10 10h30v30z"/>"""
         val rect = """<rect x="12.25" y="13.75" width="120" height="100"/>"""

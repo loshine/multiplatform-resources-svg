@@ -14,12 +14,15 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Group
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
+import io.github.loshine.mrsvg.internal.androidsvg.utils.parseLength
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -29,6 +32,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun geometryAndGradientMetadataDoNotCreatePresentationStyles() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                <linearGradient id="g" gradientUnits="userSpaceOnUse" x2="24">
+                    <stop offset="0" stop-color="red"/>
+                </linearGradient>
+                <solidColor id="paint"/>
+                <rect width="24" height="24" fill="url(#g)"/>
+            </svg>
+        """
+        val doc = SVGParserImpl(false, null).parseStream(xml.byteInputStream())
+        assertNull(assertNotNull(doc.rootElement).baseStyle)
+        val gradient = assertNotNull(doc.getElementById("g"))
+        assertNull(gradient.baseStyle)
+        assertNotNull(assertNotNull(doc.getElementById("paint")).baseStyle)
+        val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+        AndroidSvgDecoder.decode(xml.toByteArray()).renderToCanvas(Canvas(bitmap), 24f, 24f)
+        assertEquals(Color.RED, bitmap.getPixel(12, 12))
+    }
+
     @Test
     fun stylesApplyAfterMetadataAndIgnoredSubtrees() {
         val bitmap =
@@ -325,11 +350,11 @@ class SvgRegressionTest {
 
     @Test
     fun lengthSuffixesPreserveUnitsAndScientificNotation() {
-        assertEquals(LengthUnit.px, SVGParserImpl.parseLength("1").unit)
-        assertEquals(125f, SVGParserImpl.parseLength("1.25e2").value)
-        assertEquals(LengthUnit.percent, SVGParserImpl.parseLength("5%").unit)
-        assertEquals(LengthUnit.cm, SVGParserImpl.parseLength("2CM").unit)
-        assertFailsWith<SVGParseException> { SVGParserImpl.parseLength("12zz") }
+        assertEquals(LengthUnit.px, parseLength("1").unit)
+        assertEquals(125f, parseLength("1.25e2").value)
+        assertEquals(LengthUnit.percent, parseLength("5%").unit)
+        assertEquals(LengthUnit.cm, parseLength("2CM").unit)
+        assertFailsWith<SVGParseException> { parseLength("12zz") }
     }
 
     @Test

@@ -72,10 +72,10 @@ internal object FilterElements {
             return null
         }
 
-        fun length(name: String): SVGBase.Length? = string(name)?.let(SVGParserImpl::parseLength)
+        fun length(name: String): SVGBase.Length? = string(name)?.let(::parseLength)
 
         fun number(name: String, defaultValue: Float = 0f): Float =
-            string(name)?.let(SVGParserImpl::parseFloat) ?: defaultValue
+            string(name)?.let(::parseFloat) ?: defaultValue
 
         /** Returns an empty array if the attribute is missing */
         fun numbers(name: String): FloatArray {

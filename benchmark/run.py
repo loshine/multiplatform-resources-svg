@@ -47,6 +47,8 @@ def build(tree, package, out):
         for name in HARNESS:
             shutil.copy(TEST / SOURCE / name, dest)
         shutil.copy(HERE / "AndroidBenchmark.kt", dest)
+        if not (dest / "internal/androidsvg/utils/SvgValueParser.kt").exists():
+            shutil.copy(HERE / "LegacyLength.kt", dest)
         with (out / "build.log").open("w") as log:
             sp.run(["./gradlew", ":androidApp:assembleRelease", f"-PbenchmarkId={package}",
                     "--console=plain"], cwd=tmp, stdout=log, stderr=sp.STDOUT, check=True)
