@@ -2626,7 +2626,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         boundingBox: Box?,
         gradient: SvgLinearGradient,
     ) {
-        gradient.href?.let { fillInChainedGradientFields(gradient, it) }
+        inheritGradientFields(gradient)
 
         val x1: Float
         val y1: Float
@@ -2657,7 +2657,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         boundingBox: Box?,
         gradient: SvgRadialGradient,
     ) {
-        gradient.href?.let { fillInChainedGradientFields(gradient, it) }
+        inheritGradientFields(gradient)
 
         val cx: Float
         val cy: Float
@@ -2770,53 +2770,58 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         preScale(box.width, box.height)
     }
 
-    /**
-     * Any unspecified fields in this gradient can be 'borrowed' from another gradient specified by
-     * the href attribute.
-     */
-    private fun fillInChainedGradientFields(gradient: GradientElement, href: String) {
-        // Locate the referenced object
-        val ref = document.resolveIRI(href)
-        if (ref == null) {
-            // Non-existent
-            Log.w(TAG, "Gradient reference '$href' not found")
-            return
-        }
-        if (ref !is GradientElement) {
-            Log.e(TAG, "Gradient href attributes must point to other gradient elements")
-            return
-        }
-        if (ref === gradient) {
-            Log.e(TAG, "Circular reference in gradient href attribute '$href'")
-            return
-        }
-
-        gradient.gradientUnitsAreUser = gradient.gradientUnitsAreUser ?: ref.gradientUnitsAreUser
-        gradient.gradientTransform = gradient.gradientTransform ?: ref.gradientTransform
-        gradient.spreadMethod = gradient.spreadMethod ?: ref.spreadMethod
-        gradient.inheritChildren(ref)
-
-        // The positions can only be borrowed from a gradient of the same type
-        when (gradient) {
-            is SvgLinearGradient if ref is SvgLinearGradient -> {
-                gradient.x1 = gradient.x1 ?: ref.x1
-                gradient.y1 = gradient.y1 ?: ref.y1
-                gradient.x2 = gradient.x2 ?: ref.x2
-                gradient.y2 = gradient.y2 ?: ref.y2
+    /** Walk nearest-first, stopping before any repeated reference, even outside the root. */
+    private inline fun <reified T : SvgElementBase> inheritPaintChain(
+        target: T,
+        href: (T) -> String?,
+        inherit: (T) -> Unit,
+    ) {
+        var iri = href(target) ?: return
+        var visited: HashSet<T>? = null
+        while (true) {
+            val ref = document.resolveIRI(iri)
+            if (ref !is T) {
+                Log.w(TAG, "Missing or invalid ${target.nodeName} reference '$iri'")
+                return
             }
-            is SvgRadialGradient if ref is SvgRadialGradient -> {
-                gradient.cx = gradient.cx ?: ref.cx
-                gradient.cy = gradient.cy ?: ref.cy
-                gradient.r = gradient.r ?: ref.r
-                gradient.fx = gradient.fx ?: ref.fx
-                gradient.fy = gradient.fy ?: ref.fy
-                gradient.fr = gradient.fr ?: ref.fr
+            if (ref === target || visited?.add(ref) == false) {
+                Log.e(TAG, "Circular ${target.nodeName} reference '$iri'")
+                return
             }
-            else -> {}
+            inherit(ref)
+            iri = href(ref) ?: return
+            // A single hop needs no allocation for cycle tracking.
+            if (visited == null) visited = hashSetOf(ref)
         }
-
-        ref.href?.let { fillInChainedGradientFields(gradient, it) }
     }
+
+    private fun inheritGradientFields(gradient: GradientElement) =
+        inheritPaintChain(gradient, { it.href }) { ref ->
+            gradient.gradientUnitsAreUser =
+                gradient.gradientUnitsAreUser ?: ref.gradientUnitsAreUser
+            gradient.gradientTransform = gradient.gradientTransform ?: ref.gradientTransform
+            gradient.spreadMethod = gradient.spreadMethod ?: ref.spreadMethod
+            gradient.inheritChildren(ref)
+
+            // The positions can only be borrowed from a gradient of the same type
+            when (gradient) {
+                is SvgLinearGradient if ref is SvgLinearGradient -> {
+                    gradient.x1 = gradient.x1 ?: ref.x1
+                    gradient.y1 = gradient.y1 ?: ref.y1
+                    gradient.x2 = gradient.x2 ?: ref.x2
+                    gradient.y2 = gradient.y2 ?: ref.y2
+                }
+                is SvgRadialGradient if ref is SvgRadialGradient -> {
+                    gradient.cx = gradient.cx ?: ref.cx
+                    gradient.cy = gradient.cy ?: ref.cy
+                    gradient.r = gradient.r ?: ref.r
+                    gradient.fx = gradient.fx ?: ref.fx
+                    gradient.fy = gradient.fy ?: ref.fy
+                    gradient.fr = gradient.fr ?: ref.fr
+                }
+                else -> {}
+            }
+        }
 
     private fun setSolidColor(isFill: Boolean, ref: SolidColor) {
         val source = ref.baseStyle.orFail()
@@ -3129,11 +3134,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
      * as a repeating tile inside it.
      */
     private fun fillWithPattern(obj: SvgElement, path: Path, pattern: Pattern) {
-        // Upstream doesn't borrow the units of the referenced pattern the first time
+        inheritPatternFields(pattern)
         val patternUnitsAreUser = pattern.patternUnitsAreUser == true
         val objFillOpacity = state.style.fillOpacity
-
-        pattern.href?.let { fillInChainedPatternFields(pattern, it) }
 
         val x: Float
         val y: Float
@@ -3237,42 +3240,21 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         statePop()
     }
 
-    /**
-     * Any unspecified fields in this pattern can be 'borrowed' from another pattern specified by
-     * the href attribute.
-     */
-    private fun fillInChainedPatternFields(pattern: Pattern, href: String) {
-        // Locate the referenced object
-        val ref = document.resolveIRI(href)
-        if (ref == null) {
-            // Non-existent
-            Log.w(TAG, "Pattern reference '$href' not found")
-            return
+    private fun inheritPatternFields(pattern: Pattern) =
+        inheritPaintChain(pattern, { it.href }) { ref ->
+            pattern.patternUnitsAreUser = pattern.patternUnitsAreUser ?: ref.patternUnitsAreUser
+            pattern.patternContentUnitsAreUser =
+                pattern.patternContentUnitsAreUser ?: ref.patternContentUnitsAreUser
+            pattern.patternTransform = pattern.patternTransform ?: ref.patternTransform
+            pattern.x = pattern.x ?: ref.x
+            pattern.y = pattern.y ?: ref.y
+            pattern.width = pattern.width ?: ref.width
+            pattern.height = pattern.height ?: ref.height
+            // attributes from superclasses
+            pattern.inheritChildren(ref)
+            pattern.viewBox = pattern.viewBox ?: ref.viewBox
+            pattern.preserveAspectRatio = pattern.preserveAspectRatio ?: ref.preserveAspectRatio
         }
-        if (ref !is Pattern) {
-            Log.e(TAG, "Pattern href attributes must point to other pattern elements")
-            return
-        }
-        if (ref === pattern) {
-            Log.e(TAG, "Circular reference in pattern href attribute '$href'")
-            return
-        }
-
-        pattern.patternUnitsAreUser = pattern.patternUnitsAreUser ?: ref.patternUnitsAreUser
-        pattern.patternContentUnitsAreUser =
-            pattern.patternContentUnitsAreUser ?: ref.patternContentUnitsAreUser
-        pattern.patternTransform = pattern.patternTransform ?: ref.patternTransform
-        pattern.x = pattern.x ?: ref.x
-        pattern.y = pattern.y ?: ref.y
-        pattern.width = pattern.width ?: ref.width
-        pattern.height = pattern.height ?: ref.height
-        // attributes from superclasses
-        pattern.inheritChildren(ref)
-        pattern.viewBox = pattern.viewBox ?: ref.viewBox
-        pattern.preserveAspectRatio = pattern.preserveAspectRatio ?: ref.preserveAspectRatio
-
-        ref.href?.let { fillInChainedPatternFields(pattern, it) }
-    }
 
     // ==============================================================================
     // Masks

@@ -428,6 +428,65 @@ class SvgRegressionTest {
     }
 
     @Test
+    fun indirectGradientCycleKeepsInheritedStopsAndSiblings() {
+        for (type in listOf("linearGradient", "radialGradient")) {
+            val bitmap =
+                render(
+                    """
+                <defs>
+                    <$type id="a" href="#b"/>
+                    <$type id="b" href="#c"/>
+                    <$type id="c" href="#b"><stop offset="0" stop-color="red"/></$type>
+                </defs>
+                <rect width="50" height="100" fill="url(#a)"/>
+                <rect x="50" width="50" height="100" fill="blue"/>
+                """,
+                )
+            assertEquals(Color.RED, bitmap.getPixel(25, 50), type)
+            assertEquals(Color.BLUE, bitmap.getPixel(75, 50), type)
+        }
+    }
+
+    @Test
+    fun indirectPatternCycleKeepsInheritedTileAndSiblings() {
+        val bitmap =
+            render(
+                """
+            <defs>
+                <pattern id="a" href="#b" patternUnits="userSpaceOnUse"/>
+                <pattern id="b" href="#c" width="20" height="20"/>
+                <pattern id="c" href="#b"><rect width="10" height="20" fill="red"/></pattern>
+            </defs>
+            <rect width="50" height="100" fill="url(#a)"/>
+            <rect x="50" width="50" height="100" fill="blue"/>
+            """,
+            )
+        assertEquals(Color.RED, bitmap.getPixel(25, 50))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 50))
+        assertEquals(Color.BLUE, bitmap.getPixel(75, 50))
+    }
+
+    @Test
+    fun inheritedPatternUnitsApplyOnFirstDrawAndAfterResize() {
+        val body =
+            """
+            <defs>
+                <pattern id="tile" href="#middle" width="20"/>
+                <pattern id="middle" href="#base" height="20"/>
+                <pattern id="base" patternUnits="userSpaceOnUse" width="40" height="40">
+                    <rect width="10" height="20" fill="red"/>
+                </pattern>
+            </defs>
+            <rect width="100" height="100" fill="url(#tile)"/>
+            """
+        val bitmap = render(body)
+        assertEquals(Color.RED, bitmap.getPixel(25, 25))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 25))
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">$body</svg>"""
+        assertResizesMatchFreshDocument(svg.toByteArray())
+    }
+
+    @Test
     fun radialGradientDefaultsEachMissingFocusCoordinateToItsCenter() {
         fun gradient(focus: String) =
             render(
