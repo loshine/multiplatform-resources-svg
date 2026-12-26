@@ -1,5 +1,18 @@
 # Android SVG 性能基准 · Pixel 7 与 apksim
 
+## 运行当前基准
+
+宿主机快速验证沿用 `./gradlew :svg:testAndroidHostTest --rerun -PsvgBenchmark`。对比两个 Git 版本时，在仓库根目录运行下列命令。需要 JDK 21、Android SDK 37、Python 3.9+、apksim 和已授权的 Pixel 7，设置好 `ANDROID_HOME`，并将 adb 加入 PATH。
+
+```sh
+# 多台设备在线时先设置 ANDROID_SERIAL
+python3 benchmark/run.py main HEAD --device both --rounds 6
+```
+
+- 可单独选择 `--device pixel7` 或 `--device apksim`（默认）。脚本在临时目录导出两个版本，用当前工作区的同一套用例和资源分别打包。仅支持具有相应内部接口的版本。测试 APK 采用 Release 配置和调试签名，独立包名，结束时卸载本次安装的包。常规构建不包含这些入口。
+- 默认写入 `build/benchmark/时间戳`，可用 `--out` 指定新目录。保留 Git 树、APK、原始日志和每端 CSV。每版第 0 轮只预热，之后交替先后顺序。39 个计时场景含空操作、固定尺寸和多输入滤镜。每端核对 29 组文档像素和 9 组位图统计，结果不一致时停止汇总，检查对应日志。
+- CSV 的 `change_pct` 比较各版耗时中位数，`paired_pct` 为逐轮变化率中位数，负数表示耗时减少。B/次在 Pixel 7 上统计 ART 进程，在 apksim 与宿主机上统计当前 JVM 线程。原生位图单列于 BITMAP 日志，Pixel 7 另输出 NATIVE 堆对照。APK 底层测试批量为宿主的 3 倍，Painter 帧序列一致。仅测软件 Canvas。
+
 ## 位图扩容与静态路径复用 · 2026-12-26
 
 以 `3849cc2` 重新建立双端基线。第一组比较 `3849cc2 → d86050f`，第二组比较 `d86050f → 0cc7538`。每组只改变一个生产实现。表内为 μs/次，负数表示耗时下降。“更快”统计同一轮中后一个版本更快的次数。
