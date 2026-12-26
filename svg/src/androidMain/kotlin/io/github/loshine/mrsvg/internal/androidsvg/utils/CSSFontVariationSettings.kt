@@ -16,6 +16,7 @@ private constructor(private val settings: HashMap<String, Float>) {
     fun applySettings(other: CSSFontVariationSettings) = settings.putAll(other.settings)
 
     override fun toString(): String {
+        if (settings.isEmpty()) return ""
         val format = DecimalFormat("#.##")
         return settings.entries.joinToString(",") { (axis, value) ->
             "'$axis' ${format.format(value)}"

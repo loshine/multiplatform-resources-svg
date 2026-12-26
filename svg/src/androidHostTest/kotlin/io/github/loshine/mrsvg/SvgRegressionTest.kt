@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
+import io.github.loshine.mrsvg.internal.androidsvg.utils.CSSFontVariationSettings
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
@@ -22,6 +23,14 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun fontVariationSettingsReflectAxesAddedAfterAnEmptyRead() {
+        val settings = CSSFontVariationSettings()
+        assertEquals("", settings.toString())
+        settings.addSetting("wght", 600f)
+        assertEquals("'wght' 600", settings.toString())
+    }
+
     @Test
     fun switchKeepsConditionsTransformsAndStyleInAnyAttributeOrder() {
         val bitmap =
