@@ -3,6 +3,7 @@ package io.github.loshine.mrsvg
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
@@ -19,6 +20,28 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun nestedFontFeaturesDoNotLeakToSiblings() {
+        val svg =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                <g style="font-kerning:normal">
+                    <text y="20">A<tspan style="font-kerning:none">B</tspan><tspan>C</tspan></text>
+                    <text y="40">D</text>
+                </g>
+            </svg>
+            """
+        val kerning = mutableMapOf<String, Boolean>()
+        val canvas =
+            object : Canvas(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)) {
+                override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+                    kerning[text] = "'kern' 1" in paint.fontFeatureSettings.orEmpty()
+                }
+            }
+        AndroidSvgDecoder.decode(svg.toByteArray()).renderToCanvas(canvas, 100f, 100f)
+        assertEquals(mapOf("A" to true, "B" to false, "C" to true, "D" to true), kerning)
+    }
+
     @Test
     fun rootPaintAndCanvasStateSurviveRepeatedDraws() {
         val svg =

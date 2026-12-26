@@ -149,8 +149,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         val style: Style,
         val fillPaint: Paint,
         val strokePaint: Paint,
-        val fontFeatureSet: CSSFontFeatureSettings,
-        val fontVariationSet: CSSFontVariationSettings,
+        private var features: CSSFontFeatureSettings,
+        private var variations: CSSFontVariationSettings,
     ) {
         var hasFill = false
         var hasStroke = false
@@ -158,6 +158,29 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         var viewPort: Box? = null
         var viewBox: Box? = null
         var spacePreserve = false
+
+        // Parent state stays on the stack while a child is active. Only detach the mutable
+        // settings when text or a font property actually needs them.
+        private var inheritedFeatures = false
+        private var inheritedVariations = false
+
+        val fontFeatureSet: CSSFontFeatureSettings
+            get() {
+                if (inheritedFeatures) {
+                    features = CSSFontFeatureSettings(features)
+                    inheritedFeatures = false
+                }
+                return features
+            }
+
+        val fontVariationSet: CSSFontVariationSettings
+            get() {
+                if (inheritedVariations) {
+                    variations = CSSFontVariationSettings(variations)
+                    inheritedVariations = false
+                }
+                return variations
+            }
 
         /** Set if this state was pushed for an element with a filter. Not inherited by copies. */
         var filterLayer: FilterLayer? = null
@@ -177,10 +200,12 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
                     style.clone(),
                     Paint(fillPaint),
                     Paint(strokePaint),
-                    CSSFontFeatureSettings(fontFeatureSet),
-                    CSSFontVariationSettings(fontVariationSet),
+                    features,
+                    variations,
                 )
                 .apply {
+                    inheritedFeatures = true
+                    inheritedVariations = true
                     hasFill = original.hasFill
                     hasStroke = original.hasStroke
                     viewPort = original.viewPort?.copy()
