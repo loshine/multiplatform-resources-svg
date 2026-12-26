@@ -65,10 +65,10 @@ internal class Style : Cloneable {
 
     var fill: SvgPaint = Colour.BLACK
     var fillRule: FillRule? = FillRule.NonZero
-    var fillOpacity: Float? = 1f
+    var fillOpacity: Float? = DEFAULT_OPACITY
 
     var stroke: SvgPaint? = null
-    var strokeOpacity: Float? = 1f
+    var strokeOpacity: Float? = DEFAULT_OPACITY
     var strokeWidth: Length = DEFAULT_STROKE_WIDTH
     var strokeLineCap: LineCap? = LineCap.Butt
     var strokeLineJoin: LineJoin? = LineJoin.Miter
@@ -77,7 +77,7 @@ internal class Style : Cloneable {
     var strokeDashOffset: Length = Length.ZERO
 
     /** master opacity of both stroke and fill */
-    var opacity: Float? = 1f
+    var opacity: Float? = DEFAULT_OPACITY
 
     /** currentColor defaults to black */
     var color: Colour = Colour.BLACK
@@ -108,7 +108,7 @@ internal class Style : Cloneable {
     var visibility: Boolean = true
 
     var stopColor: SolidPaint = Colour.BLACK
-    var stopOpacity: Float? = 1f
+    var stopOpacity: Float? = DEFAULT_OPACITY
 
     var clipPath: String? = null
     var clipRule: FillRule? = FillRule.NonZero
@@ -118,14 +118,14 @@ internal class Style : Cloneable {
     var filter: String? = null
     var colorInterpolationFilters: ColorInterpolation? = ColorInterpolation.linearRGB
     var floodColor: SolidPaint = Colour.BLACK
-    var floodOpacity: Float? = 1f
+    var floodOpacity: Float? = DEFAULT_OPACITY
     var lightingColor: SolidPaint = WHITE
 
     var solidColor: SolidPaint? = null
-    var solidOpacity: Float? = 1f
+    var solidOpacity: Float? = DEFAULT_OPACITY
 
     var viewportFill: SolidPaint? = null
-    var viewportFillOpacity: Float? = 1f
+    var viewportFillOpacity: Float? = DEFAULT_OPACITY
 
     var vectorEffect: VectorEffect? = VectorEffect.None
 
@@ -254,18 +254,18 @@ internal class Style : Cloneable {
         overflow = isRootSVG
         clip = null
         clipPath = null
-        opacity = 1f
+        opacity = DEFAULT_OPACITY
         stopColor = Colour.BLACK
-        stopOpacity = 1f
+        stopOpacity = DEFAULT_OPACITY
         mask = null
         filter = null
         floodColor = Colour.BLACK
-        floodOpacity = 1f
+        floodOpacity = DEFAULT_OPACITY
         lightingColor = WHITE
         solidColor = null
-        solidOpacity = 1f
+        solidOpacity = DEFAULT_OPACITY
         viewportFill = null
-        viewportFillOpacity = 1f
+        viewportFillOpacity = DEFAULT_OPACITY
         vectorEffect = VectorEffect.None
         isolation = Isolation.auto
         mixBlendMode = CSSBlendMode.normal
@@ -705,6 +705,8 @@ internal class Style : Cloneable {
                     SPECIFIED_FONT_VARIATION_SETTINGS)
                 .inv()
 
+        // Keep this boxed so nullable opacity fields can share it on creation and reset.
+        private val DEFAULT_OPACITY: Float? = 1f
         private val DEFAULT_STROKE_WIDTH = Length(1f)
         private val DEFAULT_FONT_SIZE = Length(12f, SVGBase.Unit.pt)
         private val WHITE = Colour(0xffffffff.toInt())
