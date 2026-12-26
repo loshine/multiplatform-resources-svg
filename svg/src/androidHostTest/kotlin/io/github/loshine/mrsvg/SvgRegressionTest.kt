@@ -28,6 +28,29 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun plainTextAndWhitespaceFollowXmlSpaceAcrossSpans() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+                <text y="10">Hello世界</text>
+                <text y="30">  A   B  </text>
+                <text y="50"> C <tspan>D</tspan> E </text>
+                <text xml:space="preserve" y="70">  F&#9;G&#10;H  </text>
+                <text y="90">I&#9;J&#10;K</text>
+            </svg>
+            """
+        val drawn = mutableListOf<String>()
+        val canvas =
+            object : Canvas(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)) {
+                override fun drawText(text: String, x: Float, y: Float, paint: Paint) {
+                    drawn.add(text)
+                }
+            }
+        AndroidSvgDecoder.decode(xml.toByteArray()).renderToCanvas(canvas, 100f, 100f)
+        assertEquals(listOf("Hello世界", "A B", "C ", "D", " E", "  F G H  ", "IJ K"), drawn)
+    }
+
+    @Test
     fun transformedBoundsStayLocalToEachParent() {
         val xml =
             """

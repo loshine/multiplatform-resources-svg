@@ -1588,6 +1588,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
     ): String {
         val text = obj.text.orFail()
 
+        // Keep Unicode whitespace (including NEXT LINE) on the existing regex path.
+        if (text.none { it.isWhitespace() || it == '\u0085' }) return text
+
         // xml:space = "preserve"
         if (state.spacePreserve) return text.replace(PATTERN_TABS_OR_LINE_BREAKS, " ")
 
