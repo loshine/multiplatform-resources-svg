@@ -51,11 +51,11 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.ClipPath;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Colour;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.CurrentColor;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Ellipse;
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FeColorMatrix;
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FeGaussianBlur;
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Filter;
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FilterArea;
-import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FilterPrimitive;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.FilterElements.Filter;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.FilterElements.FilterArea;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.FilterElements.FilterContext;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.FilterElements.FilterPrimitive;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.FilterElements.FilterUnits;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GradientElement;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GradientSpread;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GraphicsElement;
@@ -104,12 +104,10 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.TextDecoration;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.VectorEffect;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
 
@@ -498,6 +496,9 @@ public class SVGAndroidRenderer
     */
    private void canvasSaveLayer(Canvas canvas, RectF bounds, Paint paint)
    {
+      // Without bounds, Android uses Canvas.getClipBounds(), which can cut off content. See getVisibleArea().
+      if (bounds == null)
+         bounds = getVisibleArea();
       if (SUPPORTS_SAVE_LAYER_FLAGLESS) {
          // New-style saveLayer() - SDK 21+
          canvas.saveLayer(bounds, paint);
@@ -886,7 +887,7 @@ public class SVGAndroidRenderer
    {
       // Filters are applied before masking and opacity
       if (state.filterLayer != null)
-         popFilterLayer(originalObjBBox);
+         popFilterLayer(obj, originalObjBBox);
 
       // If this is masked content, apply the mask now
       if (state.style.mask != null) {
@@ -996,8 +997,8 @@ public class SVGAndroidRenderer
     */
    private FilterLayer  pushFilterLayer(Filter filter)
    {
-      android.graphics.Rect  clip = new android.graphics.Rect();
-      if (!canvas.getClipBounds(clip))
+      RectF  clip = getVisibleArea();
+      if (clip == null)
          return null;
 
       // The layer has the scale of the canvas, but not its rotation or skew, because filters operate
@@ -1007,16 +1008,24 @@ public class SVGAndroidRenderer
       float  scaleX = (float) Math.hypot(m[Matrix.MSCALE_X], m[Matrix.MSKEW_Y]);
       float  scaleY = (float) Math.hypot(m[Matrix.MSKEW_X], m[Matrix.MSCALE_Y]);
 
-      // Content that is not visible itself can still be blurred into the visible area
-      boolean  unitsAreUser = primitiveUnitsAreUser(filter);
-      float    marginX = 0f, marginY = 0f;
-      for (SvgObject child: filter.getChildren()) {
-         if (child instanceof FeGaussianBlur) {
-            FeGaussianBlur  blur = (FeGaussianBlur) child;
-            // The bounding box of a group isn't known yet, so assume it is no larger than the visible area
-            marginX += 3 * blur.stdDeviationX * (unitsAreUser ? 1f : clip.width());
-            marginY += 3 * blur.stdDeviationY * (unitsAreUser ? 1f : clip.height());
+      // Content that is not visible itself can still be moved or blurred into the visible area.
+      // The bounding box of a group isn't known yet, so assume it is no larger than the visible area.
+      Box          clipBox = new Box(clip.left, clip.top, clip.width(), clip.height());
+      FilterUnits  units = new FilterUnits(1f, 1f, 0f, 0f, filter.primitiveUnitsAreUser ? null : clipBox);
+      int[][]      inputs = filter.resolveInputs();
+      float[]      reachX = new float[inputs.length];
+      float[]      reachY = new float[inputs.length];
+      float        marginX = 0f, marginY = 0f;
+      for (int i=0; i<inputs.length; i++) {
+         FilterPrimitive  primitive = filter.getPrimitive(i);
+         for (int input: inputs[i]) {
+            if (input >= 0) {
+               reachX[i] = Math.max(reachX[i], reachX[input]);
+               reachY[i] = Math.max(reachY[i], reachY[input]);
+            }
          }
+         marginX = reachX[i] += primitive.reachX(units);
+         marginY = reachY[i] += primitive.reachY(units);
       }
 
       float  width = clip.width() + 2 * marginX;
@@ -1044,20 +1053,35 @@ public class SVGAndroidRenderer
    }
 
 
-   private void  popFilterLayer(Box objBBox)
+   // Returns the part of the user space that is not clipped away, or null if there is none
+   private RectF  getVisibleArea()
+   {
+      // Canvas.getClipBounds() rounds to whole user units, which can be very large. So get it in pixels instead.
+      Matrix  inverse = new Matrix();
+      if (!canvas.getMatrix().invert(inverse))
+         return null;
+      android.graphics.Rect  pixels = new android.graphics.Rect();
+      canvas.save();
+      canvas.concat(inverse);
+      boolean  isVisible = canvas.getClipBounds(pixels);
+      canvas.restore();
+      if (!isVisible)
+         return null;
+      RectF  area = new RectF(pixels);
+      inverse.mapRect(area);
+      return area;
+   }
+
+
+   private void  popFilterLayer(SvgElement obj, Box objBBox)
    {
       FilterLayer  layer = state.filterLayer;
-      Filter       filter = layer.filter;
-      canvas = layer.parentCanvas;
 
       // Without a bounding box there is nothing to apply the filter to
       if (objBBox != null)
-      {
-         boolean  unitsAreUser = (filter.filterUnitsAreUser != null && filter.filterUnitsAreUser);
-         Box      region = makeFilterBox(filter, unitsAreUser, objBBox);
-         applyFilter(layer, region, objBBox);
-      }
+         applyFilter(layer, obj, objBBox);
 
+      canvas = layer.parentCanvas;
       Matrix  layerToUser = new Matrix();
       layerToUser.setTranslate(layer.originX, layer.originY);
       layerToUser.postScale(1f / layer.scaleX, 1f / layer.scaleY);
@@ -1065,9 +1089,12 @@ public class SVGAndroidRenderer
    }
 
 
-   private void  applyFilter(FilterLayer layer, Box region, Box objBBox)
+   private void  applyFilter(FilterLayer layer, SvgElement obj, Box objBBox)
    {
-      android.graphics.Rect  area = toLayerPixels(layer, region);
+      Filter  filter = layer.filter;
+      Box     region = makeFilterBox(filter, filter.filterUnitsAreUser, objBBox);
+
+      android.graphics.Rect  area = toPixels(region, layer.scaleX, layer.scaleY, layer.originX, layer.originY);
       if (!area.intersect(0, 0, layer.bitmap.getWidth(), layer.bitmap.getHeight())) {
          layer.bitmap.eraseColor(Color.TRANSPARENT);
          return;
@@ -1079,54 +1106,132 @@ public class SVGAndroidRenderer
       layer.bitmap.getPixels(source, 0, width, area.left, area.top, width, height);
       layer.bitmap.eraseColor(Color.TRANSPARENT);
 
-      boolean             unitsAreUser = primitiveUnitsAreUser(layer.filter);
-      Map<String, int[]>  results = new HashMap<>();
-      int[]               image = null;
+      int[][]  inputs = filter.resolveInputs();
+      int      count = inputs.length;
+      if (count == 0)
+         return;  // A filter without primitives makes the element invisible
 
-      for (SvgObject child: layer.filter.getChildren())
-      {
-         FilterPrimitive  primitive = (FilterPrimitive) child;
-         // Primitives take their properties from their own ancestors, not from the filtered element
-         boolean  linearRGB = findInheritFromAncestorState(primitive).style.colorInterpolationFilters == Style.ColorInterpolation.linearRGB;
-
-         int[]  input;
-         if ("SourceGraphic".equals(primitive.in))
-            input = source;
-         else if ("SourceAlpha".equals(primitive.in))
-            input = FilterEffects.sourceAlpha(source);
-         else if (results.containsKey(primitive.in))
-            input = results.get(primitive.in);
-         else
-            input = (image != null) ? image : source;
-
-         if (primitive instanceof FeGaussianBlur) {
-            FeGaussianBlur  blur = (FeGaussianBlur) primitive;
-            image = FilterEffects.gaussianBlur(input, width, height,
-                                               blur.stdDeviationX * layer.scaleX * (unitsAreUser ? 1f : objBBox.width),
-                                               blur.stdDeviationY * layer.scaleY * (unitsAreUser ? 1f : objBBox.height),
-                                               linearRGB);
-         } else {
-            image = FilterEffects.colorMatrix(input, ((FeColorMatrix) primitive).matrix, linearRGB);
+      // For each primitive, find the last one that uses its result. It is zero if the result isn't needed at all.
+      int[]  lastUse = new int[count];
+      lastUse[count - 1] = count;
+      for (int i = count - 1; i >= 0; i--) {
+         for (int input: inputs[i]) {
+            if (input >= 0 && lastUse[i] > 0)
+               lastUse[input] = Math.max(lastUse[input], i);
          }
-
-         if (primitive.x != null || primitive.y != null || primitive.width != null || primitive.height != null) {
-            android.graphics.Rect  subregion = toLayerPixels(layer, makePrimitiveSubregion(primitive, region, unitsAreUser, objBBox));
-            subregion.offset(-area.left, -area.top);
-            image = FilterEffects.crop(image, width, height, subregion.left, subregion.top, subregion.right, subregion.bottom);
-         }
-         if (primitive.result != null)
-            results.put(primitive.result, image);
       }
 
-      // A filter without primitives makes the element invisible
-      if (image != null)
-         layer.bitmap.setPixels(image, 0, width, area.left, area.top, width, height);
+      FilterUnits  units = new FilterUnits(layer.scaleX, layer.scaleY, layer.originX + area.left, layer.originY + area.top,
+                                           filter.primitiveUnitsAreUser ? null : objBBox);
+      Box[]    subregions = new Box[count];
+      int[][]  results = new int[count][];
+
+      for (int i = 0; i < count; i++)
+      {
+         FilterPrimitive  primitive = filter.getPrimitive(i);
+         subregions[i] = makePrimitiveSubregion(primitive, inputs[i], subregions, region, filter.primitiveUnitsAreUser, objBBox);
+         if (lastUse[i] == 0)
+            continue;
+
+         android.graphics.Rect  pixels = toPixels(subregions[i], units.scaleX, units.scaleY, units.originX, units.originY);
+         if (!pixels.intersect(0, 0, width, height))
+            pixels.setEmpty();
+         // Primitives take their properties from their own ancestors, not from the filtered element
+         FilterContext  context = new FilterContext(this, width, height, units, subregions[i], pixels,
+                                                    findInheritFromAncestorState(primitive).style);
+
+         int[][]  images = new int[inputs[i].length][];
+         for (int j = 0; j < images.length; j++)
+            images[j] = getFilterInput(inputs[i][j], source, results, context, obj);
+
+         results[i] = FilterEffects.crop(primitive.render(context, images), width, height,
+                                         pixels.left, pixels.top, pixels.right, pixels.bottom);
+
+         // Release images that are no longer needed
+         for (int j = 0; j < i; j++) {
+            if (lastUse[j] == i)
+               results[j] = null;
+         }
+      }
+
+      layer.bitmap.setPixels(results[count - 1], 0, width, area.left, area.top, width, height);
    }
 
 
-   private static boolean  primitiveUnitsAreUser(Filter filter)
+   private int[]  getFilterInput(int input, int[] source, int[][] results, FilterContext context, SvgElement obj)
    {
-      return filter.primitiveUnitsAreUser == null || filter.primitiveUnitsAreUser;
+      switch (input)
+      {
+         case Filter.SOURCE_GRAPHIC:
+            return source;
+         case Filter.SOURCE_ALPHA:
+            return FilterEffects.sourceAlpha(source);
+         case Filter.FILL_PAINT:
+         case Filter.STROKE_PAINT:
+            return renderFilterPaint(input == Filter.FILL_PAINT, context, obj);
+         default:
+            return results[input];
+      }
+   }
+
+
+   // Fills an image with the fill or stroke of the element that is being filtered
+   private int[]  renderFilterPaint(boolean isFill, FilterContext context, SvgElement obj)
+   {
+      Bitmap  bitmap = Bitmap.createBitmap(context.width, context.height, Bitmap.Config.ARGB_8888);
+      Canvas  layerCanvas = canvas;
+      canvas = makeFilterCanvas(bitmap, context.units);
+      // Groups don't normally have their paints prepared
+      checkForGradientsAndPatterns(obj);
+      if (isFill ? state.hasFill : state.hasStroke) {
+         if (isFill && state.style.fill instanceof PaintReference
+                    && document.resolveIRI(((PaintReference) state.style.fill).href) instanceof Pattern) {
+            Path  everything = new Path();
+            everything.addRect(getVisibleArea(), Path.Direction.CW);
+            doFilledPath(obj, everything);
+         } else {
+            Paint  paint = new Paint(isFill ? state.fillPaint : state.strokePaint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setPathEffect(null);
+            canvas.drawPaint(paint);
+         }
+      }
+      canvas = layerCanvas;
+      return getBitmapPixels(bitmap);
+   }
+
+
+   // Renders the result of an <feImage>
+   int[]  renderFilterImage(FilterContext context, String href, PreserveAspectRatio positioning)
+   {
+      Bitmap  bitmap = Bitmap.createBitmap(context.width, context.height, Bitmap.Config.ARGB_8888);
+      Bitmap  image = locateImage(href);
+      if (image != null) {
+         Box     imageNaturalSize = new Box(0, 0, image.getWidth(), image.getHeight());
+         Canvas  imageCanvas = makeFilterCanvas(bitmap, context.units);
+         imageCanvas.concat(calculateViewBoxTransform(context.subregion, imageNaturalSize, positioning));
+         imageCanvas.drawBitmap(image, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+      }
+      return getBitmapPixels(bitmap);
+   }
+
+
+   // Returns a canvas that uses the same user space as the element that is being filtered
+   private static Canvas  makeFilterCanvas(Bitmap bitmap, FilterUnits units)
+   {
+      Canvas  c = new Canvas(bitmap);
+      c.translate(-units.originX, -units.originY);
+      c.scale(units.scaleX, units.scaleY);
+      return c;
+   }
+
+
+   private static int[]  getBitmapPixels(Bitmap bitmap)
+   {
+      int    width = bitmap.getWidth();
+      int[]  pixels = new int[width * bitmap.getHeight()];
+      bitmap.getPixels(pixels, 0, width, 0, 0, width, bitmap.getHeight());
+      return pixels;
    }
 
 
@@ -1147,26 +1252,37 @@ public class SVGAndroidRenderer
    }
 
 
-   // Any missing values default to those of the filter region
-   private Box  makePrimitiveSubregion(FilterPrimitive primitive, Box region, boolean unitsAreUser, Box objBBox)
+   // Any missing values default to those of the area covered by the inputs of the primitive
+   private Box  makePrimitiveSubregion(FilterPrimitive primitive, int[] inputs, Box[] subregions, Box region, boolean unitsAreUser, Box objBBox)
    {
+      Box  inputArea = null;
+      for (int input: inputs) {
+         Box  area = (input >= 0) ? subregions[input] : region;
+         if (inputArea == null)
+            inputArea = new Box(area);
+         else
+            inputArea.union(area);
+      }
+      if (inputArea == null)
+         inputArea = region;
+
       Box  box = makeFilterBox(primitive, unitsAreUser, objBBox);
-      if (primitive.x == null)       box.minX = region.minX;
-      if (primitive.y == null)       box.minY = region.minY;
-      if (primitive.width == null)   box.width = region.width;
-      if (primitive.height == null)  box.height = region.height;
+      if (primitive.x == null)       box.minX = inputArea.minX;
+      if (primitive.y == null)       box.minY = inputArea.minY;
+      if (primitive.width == null)   box.width = inputArea.width;
+      if (primitive.height == null)  box.height = inputArea.height;
       return box;
    }
 
 
-   // Returns the pixels of a layer that are at least partly covered by a box in user space
-   private static android.graphics.Rect  toLayerPixels(FilterLayer layer, Box box)
+   // Returns the pixels that are at least partly covered by a box in user space
+   private static android.graphics.Rect  toPixels(Box box, float scaleX, float scaleY, float originX, float originY)
    {
       final float  tolerance = 0.01f;  // Absorbs rounding errors in the position of the edges
-      return new android.graphics.Rect((int) Math.floor(box.minX * layer.scaleX - layer.originX + tolerance),
-                                       (int) Math.floor(box.minY * layer.scaleY - layer.originY + tolerance),
-                                       (int) Math.ceil(box.maxX() * layer.scaleX - layer.originX - tolerance),
-                                       (int) Math.ceil(box.maxY() * layer.scaleY - layer.originY - tolerance));
+      return new android.graphics.Rect((int) Math.floor(box.minX * scaleX - originX + tolerance),
+                                       (int) Math.floor(box.minY * scaleY - originY + tolerance),
+                                       (int) Math.ceil(box.maxX() * scaleX - originX - tolerance),
+                                       (int) Math.ceil(box.maxY() * scaleY - originY - tolerance));
    }
 
 
@@ -2401,18 +2517,9 @@ public class SVGAndroidRenderer
       PreserveAspectRatio  positioning = (obj.preserveAspectRatio != null) ? obj.preserveAspectRatio : PreserveAspectRatio.LETTERBOX;
 
       // Locate the referenced image
-      Bitmap  image = checkForImageDataURL(obj.href);
+      Bitmap  image = locateImage(obj.href);
       if (image == null)
-      {
-         if (externalFileResolver == null)
-            return;
-
-         image = externalFileResolver.resolveImage(obj.href);
-      }
-      if (image == null) {
-         error("Could not locate image '%s'", obj.href);
          return;
-      }
       Box  imageNaturalSize = new Box(0,  0,  image.getWidth(), image.getHeight());
 
       updateStyleForElement(state, obj);
@@ -2467,6 +2574,22 @@ public class SVGAndroidRenderer
     * Check for and decode an image encoded in a data URL.
     * We don't handle all permutations of data URLs. Only base64 ones.
     */
+   private Bitmap  locateImage(String href)
+   {
+      Bitmap  image = checkForImageDataURL(href);
+      if (image == null)
+      {
+         if (externalFileResolver == null)
+            return null;
+
+         image = externalFileResolver.resolveImage(href);
+      }
+      if (image == null)
+         error("Could not locate image '%s'", href);
+      return image;
+   }
+
+
    private Bitmap  checkForImageDataURL(String url)
    {
       if (!url.startsWith("data:"))
@@ -2887,6 +3010,21 @@ public class SVGAndroidRenderer
          state.style.colorInterpolationFilters = style.colorInterpolationFilters;
       }
 
+      if (isSpecified(style, Style.SPECIFIED_FLOOD_COLOR))
+      {
+         state.style.floodColor = style.floodColor;
+      }
+
+      if (isSpecified(style, Style.SPECIFIED_FLOOD_OPACITY))
+      {
+         state.style.floodOpacity = style.floodOpacity;
+      }
+
+      if (isSpecified(style, Style.SPECIFIED_LIGHTING_COLOR))
+      {
+         state.style.lightingColor = style.lightingColor;
+      }
+
       if (isSpecified(style, Style.SPECIFIED_STOP_COLOR))
       {
          state.style.stopColor = style.stopColor;
@@ -3057,7 +3195,7 @@ public class SVGAndroidRenderer
    }
 
 
-   private static int  colourWithOpacity(int colour, float opacity)
+   static int  colourWithOpacity(int colour, float opacity)
    {
       int  alpha = (colour >> 24) & 0xff;
       alpha = Math.round(alpha * opacity);
@@ -5059,7 +5197,7 @@ public class SVGAndroidRenderer
       state = findInheritFromAncestorState(pattern, baseState);
 
       // The bounds of the area we need to cover with pattern to ensure that our shape is filled
-      Box  patternArea = obj.boundingBox;
+      Box  patternArea = calculatePathBounds(path);
       // Apply the patternTransform
       if (pattern.patternTransform != null)
       {
@@ -5069,10 +5207,10 @@ public class SVGAndroidRenderer
          // So we need to alter the area bounding rectangle.
          Matrix inverse = new Matrix();
          if (pattern.patternTransform.invert(inverse)) {
-            float[] pts = {obj.boundingBox.minX, obj.boundingBox.minY,
-                           obj.boundingBox.maxX(), obj.boundingBox.minY,
-                           obj.boundingBox.maxX(), obj.boundingBox.maxY(),
-                           obj.boundingBox.minX, obj.boundingBox.maxY()};
+            float[] pts = {patternArea.minX, patternArea.minY,
+                           patternArea.maxX(), patternArea.minY,
+                           patternArea.maxX(), patternArea.maxY(),
+                           patternArea.minX, patternArea.maxY()};
             inverse.mapPoints(pts);
             // Find the bounding box of the shape created by the inverse transform 
             RectF  rect = new RectF(pts[0], pts[1], pts[0], pts[1]);

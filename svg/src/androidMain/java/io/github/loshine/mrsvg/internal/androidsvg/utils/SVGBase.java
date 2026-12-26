@@ -1130,10 +1130,12 @@ public class SVGBase
 
       void  union(Box other)
       {
-         if (other.minX < minX) minX = other.minX;
-         if (other.minY < minY) minY = other.minY;
-         if (other.maxX() > maxX()) width = other.maxX() - minX;
-         if (other.maxY() > maxY()) height = other.maxY() - minY;
+         float  maxX = Math.max(maxX(), other.maxX());
+         float  maxY = Math.max(maxY(), other.maxY());
+         minX = Math.min(minX, other.minX);
+         minY = Math.min(minY, other.minY);
+         width = maxX - minX;
+         height = maxY - minY;
       }
 
       public String toString() { return "["+minX+" "+minY+" "+width+" "+height+"]"; }
@@ -1929,69 +1931,6 @@ public class SVGBase
 
       @Override
       String  getNodeName() { return "mask"; }
-   }
-
-
-   // An element that defines the area a filter, or one of its primitives, applies to
-   static abstract class FilterArea extends SvgElementBase implements SvgContainer
-   {
-      Length  x;
-      Length  y;
-      Length  width;
-      Length  height;
-   }
-
-
-   static class Filter extends FilterArea implements NotDirectlyRendered
-   {
-      final List<SvgObject>  primitives = new ArrayList<>();
-
-      Boolean  filterUnitsAreUser;
-      Boolean  primitiveUnitsAreUser;
-      boolean  isUnsupported;  // Uses features we can't render. References to it are ignored.
-
-      @Override
-      public List<SvgObject> getChildren() { return primitives; }
-      @Override
-      public void addChild(SvgObject elem)
-      {
-         if (elem instanceof FilterPrimitive)
-            primitives.add(elem);
-      }
-      @Override
-      String  getNodeName() { return "filter"; }
-   }
-
-
-   static abstract class FilterPrimitive extends FilterArea
-   {
-      String  in;
-      String  result;
-
-      // Dummy container methods. The supported primitives have no child elements of interest.
-      @Override
-      public List<SvgObject> getChildren() { return Collections.emptyList(); }
-      @Override
-      public void addChild(SvgObject elem) { /* do nothing */ }
-   }
-
-
-   static class FeGaussianBlur extends FilterPrimitive
-   {
-      float  stdDeviationX;
-      float  stdDeviationY;
-
-      @Override
-      String  getNodeName() { return "feGaussianBlur"; }
-   }
-
-
-   static class FeColorMatrix extends FilterPrimitive
-   {
-      float[]  matrix;
-
-      @Override
-      String  getNodeName() { return "feColorMatrix"; }
    }
 
 

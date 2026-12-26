@@ -82,6 +82,9 @@ public class  Style implements Cloneable
 
    String              filter;
    ColorInterpolation  colorInterpolationFilters;
+   SvgPaint            floodColor;
+   Float               floodOpacity;
+   SvgPaint            lightingColor;
 
    SvgPaint   solidColor;
    Float      solidOpacity;
@@ -179,6 +182,11 @@ public class  Style implements Cloneable
    static final long SPECIFIED_WORD_SPACING               = (1L<<53);
    static final long SPECIFIED_FILTER                     = (1L<<54);
    static final long SPECIFIED_COLOR_INTERPOLATION_FILTERS = (1L<<55);
+   static final long SPECIFIED_FLOOD_COLOR                = (1L<<56);
+   static final long SPECIFIED_FLOOD_OPACITY              = (1L<<57);
+   static final long SPECIFIED_LIGHTING_COLOR             = (1L<<58);
+
+   private static final Colour  WHITE = new Colour(0xffffffff);
 
    // Flags for the settings that are applied to reset the root style
    private static final long SPECIFIED_RESET = ~(SPECIFIED_FONT_VARIANT_LIGATURES |
@@ -387,6 +395,9 @@ public class  Style implements Cloneable
       def.mask = null;
       def.filter = null;
       def.colorInterpolationFilters = ColorInterpolation.linearRGB;
+      def.floodColor = Colour.BLACK;
+      def.floodOpacity = 1f;
+      def.lightingColor = WHITE;
       def.solidColor = null;
       def.solidOpacity = 1f;
       def.viewportFill = null;
@@ -429,6 +440,9 @@ public class  Style implements Cloneable
       this.stopOpacity = 1f;
       this.mask = null;
       this.filter = null;
+      this.floodColor = Colour.BLACK;
+      this.floodOpacity = 1f;
+      this.lightingColor = WHITE;
       this.solidColor = null;
       this.solidOpacity = 1f;
       this.viewportFill = null;
@@ -723,6 +737,22 @@ public class  Style implements Cloneable
                style.specifiedFlags |= SPECIFIED_COLOR_INTERPOLATION_FILTERS;
             break;
 
+         case flood_color:
+            style.floodColor = parseColorOrCurrent(val);
+            style.specifiedFlags |= SPECIFIED_FLOOD_COLOR;
+            break;
+
+         case flood_opacity:
+            style.floodOpacity = SVGParserImpl.parseOpacity(val);
+            if (style.floodOpacity != null)
+               style.specifiedFlags |= SPECIFIED_FLOOD_OPACITY;
+            break;
+
+         case lighting_color:
+            style.lightingColor = parseColorOrCurrent(val);
+            style.specifiedFlags |= SPECIFIED_LIGHTING_COLOR;
+            break;
+
          case solid_color:
             // SVG 1.2 Tiny
             if (!isFromAttribute)
@@ -904,4 +934,16 @@ public class  Style implements Cloneable
          this.fontVariationSettings = new CSSFontVariationSettings();
    }
 
+
+   private static SvgPaint  parseColorOrCurrent(String val)
+   {
+      return val.equals(SVGParserImpl.CURRENTCOLOR) ? CurrentColor.getInstance() : SVGParserImpl.parseColour(val);
+   }
+
+
+   // Returns the colour that a paint, which must be either a Colour or CurrentColor, stands for
+   int  resolveColor(SvgPaint paint)
+   {
+      return ((paint instanceof CurrentColor) ? this.color : (Colour) paint).colour;
+   }
 }
