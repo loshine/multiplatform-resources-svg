@@ -5,9 +5,11 @@ import android.graphics.Canvas
 import com.sun.management.ThreadMXBean
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.util.Locale
+import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,6 +66,23 @@ class SvgBenchmark {
         measure("decode-triangle", 100) { AndroidSvgDecoder.decode(triangle) }
         measure("decode-1024-points", 20) { AndroidSvgDecoder.decode(polyline) }
         render("draw-polyline", polyline, 2)
+
+        val icon = svg(path)
+        val compressed = ByteArrayOutputStream()
+        GZIPOutputStream(compressed).use { it.write(icon) }
+        val svgz = compressed.toByteArray()
+        measure("decode-viewbox", 100) { AndroidSvgDecoder.decode(icon) }
+        measure("decode-svgz", 50) { AndroidSvgDecoder.decode(svgz) }
+
+        val transformed =
+            (0 until 64).joinToString("") {
+                val x = it % 8 * 20 + 10
+                val y = it / 8 * 20 + 10
+                """<path transform="translate($x $y) rotate($it)" d="M-5 -5h10v10z"/>"""
+            }
+        render("draw-transformed", svg("""<g transform="scale(0.95)">$transformed</g>"""), 5)
+        render("draw-plain", svg("""<text y="40" font-size="24">Hello</text>"""), 20)
+        render("draw-spaces", svg("""<text y="40" font-size="24">  A   B  </text>"""), 20)
     }
 
     private fun svg(body: String) =
