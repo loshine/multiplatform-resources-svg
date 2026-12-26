@@ -256,13 +256,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
         // Initialise the style state properties like Paints etc using a fresh instance of Style
         updateStyle(state, Style.defaultStyle())
-        // Push a copy of the state with 'default' style, so that inherit works for top level
-        // objects
-        stateStack.addLast(state.copy()) // Manual push here - don't use statePush();
-
         checkXMLSpaceAttribute(rootObj)
 
-        // Save state
         statePush(isRootContext = true)
 
         val viewPort = checkNotNull(renderOptions.viewPort).copy()

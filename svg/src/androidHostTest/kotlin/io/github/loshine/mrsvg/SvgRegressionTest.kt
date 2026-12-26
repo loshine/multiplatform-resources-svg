@@ -20,6 +20,28 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun rootPaintAndCanvasStateSurviveRepeatedDraws() {
+        val svg =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" fill="blue">
+                <g fill="red"><rect width="20" height="20"/></g>
+                <rect x="20" width="20" height="20"/>
+            </svg>
+            """
+        val document = AndroidSvgDecoder.decode(svg.toByteArray())
+        val bitmap = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val initialDepth = canvas.saveCount
+        repeat(2) {
+            bitmap.eraseColor(Color.TRANSPARENT)
+            document.renderToCanvas(canvas, 40f, 20f)
+            assertEquals(initialDepth, canvas.saveCount)
+            assertEquals(Color.RED, bitmap.getPixel(10, 10))
+            assertEquals(Color.BLUE, bitmap.getPixel(30, 10))
+        }
+    }
+
+    @Test
     fun shapesKeepInheritedAndExplicitPaintWhenGeometryComesFirst() {
         val bitmap =
             render(
