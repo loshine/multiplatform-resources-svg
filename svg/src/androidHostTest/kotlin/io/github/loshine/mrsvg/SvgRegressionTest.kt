@@ -21,6 +21,28 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun nestedViewportsKeepPercentageLengthsLocal() {
+        val bitmap =
+            render(
+                """
+                <svg x="10" width="40" height="40" viewBox="0 0 20 20">
+                    <rect width="50%" height="100%" fill="red"/>
+                </svg>
+                <svg x="50" width="40" height="40">
+                    <rect width="50%" height="100%" fill="blue"/>
+                </svg>
+                <rect y="50%" width="50%" height="50%" fill="lime"/>
+                """,
+            )
+        assertEquals(Color.RED, bitmap.getPixel(25, 20))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 20))
+        assertEquals(Color.BLUE, bitmap.getPixel(65, 20))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(75, 20))
+        assertEquals(Color.GREEN, bitmap.getPixel(45, 75))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(55, 75))
+    }
+
+    @Test
     fun nestedFontFeaturesDoNotLeakToSiblings() {
         val svg =
             """

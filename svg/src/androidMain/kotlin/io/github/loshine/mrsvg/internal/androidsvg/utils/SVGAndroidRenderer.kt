@@ -208,8 +208,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
                     inheritedVariations = true
                     hasFill = original.hasFill
                     hasStroke = original.hasStroke
-                    viewPort = original.viewPort?.copy()
-                    viewBox = original.viewBox?.copy()
+                    // Nested viewports replace these boxes without modifying their parent.
+                    viewPort = original.viewPort
+                    viewBox = original.viewBox
                     spacePreserve = original.spacePreserve
                 }
         }
@@ -283,19 +284,17 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         updateStyle(state, Style.defaultStyle())
         checkXMLSpaceAttribute(rootObj)
 
-        statePush(isRootContext = true)
-
         val viewPort = checkNotNull(renderOptions.viewPort).copy()
         // If root element specifies a width, then we need to adjust our default viewPort that was
         // based on the canvas size
         rootObj.width?.let { viewPort.width = it.floatValue(this, viewPort.width) }
         rootObj.height?.let { viewPort.height = it.floatValue(this, viewPort.height) }
 
-        // Render the document
+        // Each document gets a fresh renderer. Only the canvas needs a transparent root layer
+        // to isolate blend modes from the background.
+        canvasSaveLayer(null)
         renderSvg(rootObj, viewPort, viewBox, preserveAspectRatio)
-
-        // Restore state
-        statePop()
+        canvas.restore()
 
         if (renderOptions.hasCss) {
             document.cssRules.removeFromSource(CSSParser.Source.RenderOptions)
@@ -354,14 +353,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
     // ==============================================================================
 
-    private fun statePush(isRootContext: Boolean = false) {
-        if (isRootContext) {
-            // Root SVG context should be transparent. So we need to saveLayer
-            // to avoid background messing with blend modes etc.
-            canvasSaveLayer(null)
-        } else {
-            canvas.save()
-        }
+    private fun statePush() {
+        canvas.save()
         styleStatePush()
     }
 
