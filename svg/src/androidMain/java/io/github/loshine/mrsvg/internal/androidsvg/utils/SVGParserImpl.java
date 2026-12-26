@@ -762,7 +762,13 @@ class SVGParserImpl implements SVGParser
          XPPAttributesWrapper  attributes = new XPPAttributesWrapper(parser);
 
 
-         parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+         try {
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false);
+         } catch (XmlPullParserException e) {
+            // Android Studio Preview supplies the upstream kxml2 parser, which doesn't recognise this
+            // feature. That is harmless, because false is the default the XmlPull API specifies.
+            debug("Parser does not support FEATURE_PROCESS_DOCDECL");
+         }
          parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true);
          parser.setInput(is, null);
 
