@@ -93,29 +93,17 @@ public actual fun rememberSvgPainter(resource: DrawableResource): Painter {
         if (isInspectionMode) {
             remember(cacheKey) {
                 svgDocumentCache.getIfPresent(cacheKey)
-                    ?: try {
+                    ?: loadOrNull("Failed to load SVG resource in preview") {
                         runBlocking { loadSvgDocument(cacheKey) }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logSvgError("Failed to load SVG resource in preview", e)
-                        null
                     }
             }
         } else {
-            val cached = remember(cacheKey) { svgDocumentCache.getIfPresent(cacheKey) }
-            val documentState = remember(cacheKey) { mutableStateOf(cached) }
+            val documentState =
+                remember(cacheKey) { mutableStateOf(svgDocumentCache.getIfPresent(cacheKey)) }
             if (documentState.value == null) {
                 LaunchedEffect(cacheKey) {
                     documentState.value =
-                        try {
-                            loadSvgDocument(cacheKey)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            logSvgError("Failed to load SVG resource", e)
-                            null
-                        }
+                        loadOrNull("Failed to load SVG resource") { loadSvgDocument(cacheKey) }
                 }
             }
             documentState.value
@@ -130,11 +118,21 @@ public actual fun rememberSvgPainter(resource: DrawableResource): Painter {
     }
 }
 
+private inline fun loadOrNull(message: String, load: () -> SvgDocument): SvgDocument? =
+    try {
+        load()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logSvgError(message, e)
+        null
+    }
+
 private suspend fun loadSvgDocument(key: ResourceIdentityKey): SvgDocument {
     return svgDocumentCache.getOrLoad(key) {
         val bytes =
             withContext(Dispatchers.IO) { getDrawableResourceBytes(key.environment, key.resource) }
-        withContext(Dispatchers.Default) { AndroidSvgDecoder.decode(bytes) }
+        AndroidSvgDecoder.decode(bytes)
     }
 }
 

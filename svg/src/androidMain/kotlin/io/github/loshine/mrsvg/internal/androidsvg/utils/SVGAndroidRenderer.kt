@@ -732,6 +732,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
      */
     private class FilterLayer(
         val filter: Filter,
+        val inputs: List<IntArray>,
         val parentCanvas: Canvas,
         val bitmap: Bitmap,
         val scaleX: Float,
@@ -814,7 +815,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
                 ceil(height * scaleY).toInt() + 1,
                 Bitmap.Config.ARGB_8888,
             )
-        val layer = FilterLayer(filter, canvas, bitmap, scaleX, scaleY, originX, originY)
+        val layer = FilterLayer(filter, inputs, canvas, bitmap, scaleX, scaleY, originX, originY)
 
         canvas = makeFilterCanvas(bitmap, scaleX, scaleY, originX, originY)
         return layer
@@ -857,7 +858,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         val bitmap = layer.bitmap
         val region = makeFilterBox(filter, filter.filterUnitsAreUser, objBBox)
         val area = toPixels(region, layer.scaleX, layer.scaleY, layer.originX, layer.originY)
-        if (!area.intersect(0, 0, bitmap.width, bitmap.height)) {
+        val inputs = layer.inputs
+        // A filter without primitives makes the element invisible.
+        if (inputs.isEmpty() || !area.intersect(0, 0, bitmap.width, bitmap.height)) {
             bitmap.eraseColor(Color.TRANSPARENT)
             return
         }
@@ -868,10 +871,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         bitmap.getPixels(source, 0, width, area.left, area.top, width, height)
         bitmap.eraseColor(Color.TRANSPARENT)
 
-        val inputs = filter.resolveInputs()
         val count = inputs.size
-        // A filter without primitives makes the element invisible
-        if (count == 0) return
 
         // For each primitive, find the last one that uses its result. It is zero if the result
         // isn't needed at all.
@@ -937,8 +937,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
                 )
 
             // Release images that are no longer needed
-            for (j in 0..<i) {
-                if (lastUse[j] == i) results[j] = null
+            for (input in inputs[i]) {
+                if (input >= 0 && lastUse[input] == i) results[input] = null
             }
         }
         val result = checkNotNull(results[count - 1])

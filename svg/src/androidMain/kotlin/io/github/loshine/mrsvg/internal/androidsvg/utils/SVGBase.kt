@@ -88,12 +88,6 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
     val documentDescription: String
         get() = requiredRoot.let { desc }
 
-    val documentWidth: Float
-        get() = documentDimensions?.width ?: -1f
-
-    val documentHeight: Float
-        get() = documentDimensions?.height ?: -1f
-
     val documentViewBox: RectF?
         get() = requiredRoot.viewBox?.toRectF()
 
@@ -103,20 +97,15 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
             requiredRoot.preserveAspectRatio = value
         }
 
-    fun setDocumentWidth(value: String) {
-        requiredRoot.width = SVGParserImpl.parseLength(value)
-    }
-
-    fun setDocumentHeight(value: String) {
-        requiredRoot.height = SVGParserImpl.parseLength(value)
-    }
-
-    fun setDocumentViewBox(minX: Float, minY: Float, width: Float, height: Float) {
-        requiredRoot.viewBox = Box(minX, minY, width, height)
+    fun normalizeToViewport(dimensions: Box) {
+        val root = requiredRoot
+        if (root.viewBox == null) root.viewBox = dimensions
+        root.width = Length.PERCENT_100
+        root.height = Length.PERCENT_100
     }
 
     /** The size in pixels, or null if it is missing, zero, or relative to something unknown. */
-    private val documentDimensions: Box?
+    val documentDimensions: Box?
         get() {
             val root = requiredRoot
             val width = root.width?.takeIf { it.isAbsolute } ?: return null

@@ -331,12 +331,12 @@ internal class Style : Cloneable {
      *
      * @param isFromAttribute whether the property is a presentation attribute instead of CSS
      */
-    fun processStyleProperty(name: String?, value: String, isFromAttribute: Boolean) {
+    fun processStyleProperty(attribute: SVGAttr, value: String, isFromAttribute: Boolean = false) {
         // The spec doesn't say how to handle empty style attributes. Our strategy is just to
         // ignore them.
         if (value.isEmpty() || value == "inherit") return
 
-        when (SVGAttr.fromString(name)) {
+        when (attribute) {
             SVGAttr.fill -> {
                 fill = parsePaintSpecifier(value)
                 specify(SPECIFIED_FILL)

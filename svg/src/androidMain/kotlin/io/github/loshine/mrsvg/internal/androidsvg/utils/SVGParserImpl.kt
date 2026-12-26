@@ -84,11 +84,9 @@ internal class SVGParserImpl(
     private var currentElement: SvgElementBase? = null
 
     // For handling elements we don't support
-    private var ignoring = false
     private var ignoreDepth = 0
 
     // For handling <title> and <desc>
-    private var inMetadataElement = false
     private var metadataTag: SVGElem? = null
     private var metadataElementContents: StringBuilder? = null
 
@@ -612,7 +610,7 @@ internal class SVGParserImpl(
     // =========================================================================
 
     private fun startElement(uri: String, tag: String, attributes: Attributes) {
-        if (ignoring) {
+        if (ignoreDepth > 0) {
             ignoreDepth++
             return
         }
@@ -644,10 +642,7 @@ internal class SVGParserImpl(
             SVGElem.radialGradient -> radialGradient(attributes)
             SVGElem.stop -> stop(attributes)
             SVGElem.title,
-            SVGElem.desc -> {
-                inMetadataElement = true
-                metadataTag = elem
-            }
+            SVGElem.desc -> metadataTag = elem
             SVGElem.clipPath -> clipPath(attributes)
             SVGElem.textPath -> textPath(attributes)
             SVGElem.pattern -> pattern(attributes)
@@ -666,7 +661,6 @@ internal class SVGParserImpl(
                     }
                     if (tag.startsWith("fe")) markFilterAsUnsupported("<$tag> is not supported")
                 }
-                ignoring = true
                 ignoreDepth = 1
             }
         }
@@ -674,9 +668,9 @@ internal class SVGParserImpl(
 
     /** @param characters null for a reference to an entity that isn't defined */
     private fun text(characters: String?) {
-        if (ignoring) return
+        if (ignoreDepth > 0) return
 
-        if (inMetadataElement) {
+        if (metadataTag != null) {
             metadataElementContents = appendText(metadataElementContents, characters)
         } else if (inStyleElement) {
             styleElementContents = appendText(styleElementContents, characters)
@@ -701,8 +695,8 @@ internal class SVGParserImpl(
     }
 
     private fun endElement(uri: String, tag: String) {
-        if (ignoring) {
-            if (--ignoreDepth == 0) ignoring = false
+        if (ignoreDepth > 0) {
+            ignoreDepth--
             return
         }
         if (uri != SVG_NAMESPACE && uri != "") return
@@ -710,12 +704,12 @@ internal class SVGParserImpl(
         when (SVGElem.fromString(tag)) {
             SVGElem.title,
             SVGElem.desc -> {
-                inMetadataElement = false
                 metadataElementContents?.let {
                     if (metadataTag == SVGElem.title) svgDocument.title = it.toString()
                     else svgDocument.desc = it.toString()
                     it.clear()
                 }
+                metadataTag = null
             }
             SVGElem.style ->
                 styleElementContents?.let {
@@ -1237,12 +1231,11 @@ internal class SVGParserImpl(
     private fun parseCommonAttributes(obj: SvgElementBase, attributes: Attributes) {
         parseAttributesCore(obj, attributes)
         for (i in 0..<attributes.length) {
-            val name = attributes.getLocalName(i)
-            val attribute = SVGAttr.fromString(name)
+            val attribute = SVGAttr.fromString(attributes.getLocalName(i))
             val rawValue = attributes.getValue(i)
             val value = rawValue.javaTrim()
             if (obj !is SVGBase.View && value.isNotEmpty()) {
-                parseStyleAttribute(obj, attribute, name, value)
+                parseStyleAttribute(obj, attribute, value)
             }
             if (attribute == SVGAttr.transform && obj is HasTransform) {
                 // Keep the original, untrimmed value for error messages.
@@ -1280,7 +1273,6 @@ internal class SVGParserImpl(
     private fun parseStyleAttribute(
         obj: SvgElementBase,
         attribute: SVGAttr,
-        name: String,
         value: String,
     ) {
         when {
@@ -1289,7 +1281,7 @@ internal class SVGParserImpl(
             obj is SVGBase.GraphicsElement && attribute.isNonStyleGraphicsAttribute() -> {}
             else -> {
                 val style = obj.baseStyle ?: Style().also { obj.baseStyle = it }
-                style.processStyleProperty(name, value, isFromAttribute = true)
+                style.processStyleProperty(attribute, value, isFromAttribute = true)
             }
         }
     }
@@ -1427,7 +1419,6 @@ internal class SVGParserImpl(
         if (isTextCSS && CSSParser.mediaMatches(media)) {
             inStyleElement = true
         } else {
-            ignoring = true
             ignoreDepth = 1
         }
     }
@@ -1513,11 +1504,7 @@ internal class SVGParserImpl(
                 scan.skipWhitespace()
                 if (scan.empty() || scan.consume(';')) {
                     val style = obj.style ?: Style().also { obj.style = it }
-                    style.processStyleProperty(
-                        propertyName,
-                        propertyValue,
-                        isFromAttribute = false,
-                    )
+                    style.processStyleProperty(SVGAttr.fromString(propertyName), propertyValue)
                     scan.skipWhitespace()
                 }
             }

@@ -39,8 +39,8 @@ internal const val DEFAULT_MAX_BITMAP_PIXELS: Long = 2048L * 2048L
 internal class AndroidSvgPainter(
     private val document: SvgDocument,
     private val density: Density,
-    private val maxBitmapEdge: Int = DEFAULT_MAX_BITMAP_EDGE,
-    private val maxBitmapPixels: Long = DEFAULT_MAX_BITMAP_PIXELS,
+    maxBitmapEdge: Int = DEFAULT_MAX_BITMAP_EDGE,
+    maxBitmapPixels: Long = DEFAULT_MAX_BITMAP_PIXELS,
 ) : Painter() {
 
     override val intrinsicSize: Size
@@ -86,23 +86,10 @@ internal class AndroidSvgPainter(
             return
         }
 
-        val dstSize =
-            IntSize(
-                width = ceil(logicalSize.width).toInt().coerceAtLeast(1),
-                height = ceil(logicalSize.height).toInt().coerceAtLeast(1),
-            )
-
         if (previousDrawSize != logicalSize) {
-            val bitmapSize =
-                computeCappedBitmapSize(
-                    targetWidth = dstSize.width,
-                    targetHeight = dstSize.height,
-                    maxEdge = maxBitmapEdge,
-                    maxPixels = maxBitmapPixels,
-                )
+            val dstSize = IntSize(ceil(logicalSize.width).toInt(), ceil(logicalSize.height).toInt())
+            val bitmapSize = drawCache.bitmapSizeFor(dstSize)
             val isCapped = bitmapSize != dstSize
-            val scaleX = bitmapSize.width.toFloat() / logicalSize.width
-            val scaleY = bitmapSize.height.toFloat() / logicalSize.height
             var renderSucceeded = true
 
             drawCache.drawCachedImage(
@@ -139,7 +126,10 @@ internal class AndroidSvgPainter(
                                 recordingCanvas.restoreToCount(recordingSaveCount)
                                 picture.endRecording()
                             }
-                            native.scale(scaleX, scaleY)
+                            native.scale(
+                                bitmapSize.width / logicalSize.width,
+                                bitmapSize.height / logicalSize.height,
+                            )
                             native.clipRect(0f, 0f, logicalSize.width, logicalSize.height)
                             picture.draw(native)
                         } else {
@@ -232,6 +222,9 @@ internal class SvgDrawCache(private val maxEdge: Int, private val maxPixels: Lon
         private set
 
     private val cacheScope = CanvasDrawScope()
+
+    fun bitmapSizeFor(target: IntSize): IntSize =
+        computeCappedBitmapSize(target.width, target.height, maxEdge, maxPixels)
 
     fun drawCachedImage(
         size: IntSize,

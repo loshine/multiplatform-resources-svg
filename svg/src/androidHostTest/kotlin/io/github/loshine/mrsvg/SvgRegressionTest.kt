@@ -30,6 +30,26 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun stylesApplyAfterMetadataAndIgnoredSubtrees() {
+        val bitmap =
+            render(
+                """
+            <title>Title</title><desc>Description</desc>
+            <unknown><g><rect width="100" height="100" fill="black"/></g></unknown>
+            <style type="text/plain">rect { fill: black; }</style>
+            <style>.accent { fill: blue; }</style>
+            <rect width="25" height="100" fill="red"/>
+            <rect x="25" width="25" height="100" class="accent" fill="red"/>
+            <rect x="50" width="25" height="100" class="accent" style="fill: lime;"/>
+            """,
+            )
+        assertEquals(Color.RED, bitmap.getPixel(10, 50))
+        assertEquals(Color.BLUE, bitmap.getPixel(35, 50))
+        assertEquals(Color.GREEN, bitmap.getPixel(60, 50))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(85, 50))
+    }
+
+    @Test
     fun resizedUseInNestedViewportMatchesFreshGradientAndClip() {
         val xml =
             """

@@ -4,6 +4,7 @@ import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MonotonicFrameClock
@@ -29,12 +30,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.InternalResourceApi
@@ -49,7 +47,14 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(InternalResourceApi::class)
+internal fun testDrawable(module: String, name: String = "icon"): DrawableResource =
+    DrawableResource(
+        id = "drawable:$name",
+        items =
+            setOf(ResourceItem(emptySet(), "composeResources/$module/drawable/$name.svg", -1, -1)),
+    )
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -65,39 +70,14 @@ class SvgCompositionTest {
         verifyCrossModuleSwitchAtSameCallSite(isInspectionMode = true)
     }
 
-    @OptIn(InternalResourceApi::class)
     @Test
     fun svgImageSwitchesCrossModuleResourcesWithIdenticalIdAtSameCallSite() = runBlocking {
         svgDocumentCache.clear()
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             val activity = controller.get()
-            val moduleAResource =
-                DrawableResource(
-                    id = "drawable:icon",
-                    items =
-                        setOf(
-                            ResourceItem(
-                                emptySet(),
-                                "composeResources/test_module_a/drawable/icon.svg",
-                                -1,
-                                -1,
-                            ),
-                        ),
-                )
-            val moduleBResource =
-                DrawableResource(
-                    id = "drawable:icon",
-                    items =
-                        setOf(
-                            ResourceItem(
-                                emptySet(),
-                                "composeResources/test_module_b/drawable/icon.svg",
-                                -1,
-                                -1,
-                            ),
-                        ),
-                )
+            val moduleAResource = testDrawable("test_module_a")
+            val moduleBResource = testDrawable("test_module_b")
             assertEquals(moduleAResource, moduleBResource)
 
             var useModuleB by mutableStateOf(false)
@@ -142,138 +122,86 @@ class SvgCompositionTest {
         verifyMissingResourceFallback(isInspectionMode = false)
     }
 
-    @OptIn(InternalResourceApi::class)
-    private fun verifyMissingResourceFallback(isInspectionMode: Boolean) = runBlocking {
-        svgDocumentCache.clear()
-        try {
-            val missingResource =
-                DrawableResource(
-                    id = "drawable:missing",
-                    items =
-                        setOf(
-                            ResourceItem(
-                                emptySet(),
-                                "composeResources/missing/drawable/missing.svg",
-                                -1,
-                                -1,
-                            ),
-                        ),
-                )
-            val app = RuntimeEnvironment.getApplication()
-            val frameClock =
-                object : MonotonicFrameClock {
-                    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(0L)
+    private fun verifyMissingResourceFallback(isInspectionMode: Boolean) {
+        val missingResource = testDrawable("missing", "missing")
+        val observed = AtomicReference<Painter?>()
+        val capturedEnv = AtomicReference<ResourceEnvironment>()
+        withTestComposition(
+            isInspectionMode,
+            content = {
+                capturedEnv.set(rememberResourceEnvironment())
+                observed.set(rememberSvgPainter(missingResource))
+            },
+        ) {
+            if (!isInspectionMode) {
+                // Allow LaunchedEffect to attempt and handle failure.
+                repeat(5) {
+                    Snapshot.sendApplyNotifications()
+                    delay(20L)
                 }
-            val recomposer = Recomposer(coroutineContext + frameClock)
-            val recomposerJob = launch(frameClock) { recomposer.runRecomposeAndApplyChanges() }
-            val observed = AtomicReference<Painter?>(null)
-            val capturedEnv = AtomicReference<ResourceEnvironment?>(null)
-
-            val composition = Composition(NoOpApplier, recomposer)
-            try {
-                composition.setContent {
-                    CompositionLocalProvider(
-                        LocalContext provides app,
-                        LocalConfiguration provides app.resources.configuration,
-                        LocalDensity provides Density(1f),
-                        LocalInspectionMode provides isInspectionMode,
-                    ) {
-                        capturedEnv.set(rememberResourceEnvironment())
-                        observed.set(rememberSvgPainter(missingResource))
-                    }
-                }
-                if (!isInspectionMode) {
-                    // Allow LaunchedEffect on IO/Default dispatchers to attempt and handle failure.
-                    repeat(5) {
-                        Snapshot.sendApplyNotifications()
-                        withContext(Dispatchers.Default) { delay(20L) }
-                    }
-                }
-                assertSame(EmptySvgPainter, observed.get())
-                assertEquals(Size(1f, 1f), observed.get()?.intrinsicSize)
-                val env = capturedEnv.get()!!
-                assertNull(svgDocumentCache.getIfPresent(ResourceIdentityKey(missingResource, env)))
-            } finally {
-                composition.dispose()
-                recomposer.cancel()
-                recomposerJob.cancel()
             }
-        } finally {
-            svgDocumentCache.clear()
+            assertSame(EmptySvgPainter, observed.get())
+            assertEquals(Size(1f, 1f), observed.get()?.intrinsicSize)
+            assertNull(
+                svgDocumentCache.getIfPresent(
+                    ResourceIdentityKey(missingResource, capturedEnv.get()),
+                ),
+            )
         }
     }
 
-    @OptIn(InternalResourceApi::class)
-    private fun verifyCrossModuleSwitchAtSameCallSite(isInspectionMode: Boolean) = runBlocking {
+    private fun verifyCrossModuleSwitchAtSameCallSite(isInspectionMode: Boolean) {
+        val moduleAResource = testDrawable("test_module_a")
+        val moduleBResource = testDrawable("test_module_b")
+        assertEquals(moduleAResource, moduleBResource)
+        var useModuleB by mutableStateOf(false)
+        val latestPainter = AtomicReference<Painter?>()
+        withTestComposition(
+            isInspectionMode,
+            content = {
+                val resource = if (useModuleB) moduleBResource else moduleAResource
+                latestPainter.set(rememberSvgPainter(resource))
+            },
+        ) {
+            val painterA = awaitPainterWithIntrinsicSize(Size(20f, 20f)) { latestPainter.get() }
+
+            useModuleB = true
+            Snapshot.sendApplyNotifications()
+
+            val painterB = awaitPainterWithIntrinsicSize(Size(30f, 30f)) { latestPainter.get() }
+            assertNotSame(painterA, painterB)
+        }
+    }
+
+    private fun withTestComposition(
+        isInspectionMode: Boolean,
+        content: @Composable () -> Unit,
+        verify: suspend () -> Unit,
+    ) = runBlocking {
         svgDocumentCache.clear()
-        try {
-            val moduleAResource =
-                DrawableResource(
-                    id = "drawable:icon",
-                    items =
-                        setOf(
-                            ResourceItem(
-                                emptySet(),
-                                "composeResources/test_module_a/drawable/icon.svg",
-                                -1,
-                                -1,
-                            ),
-                        ),
-                )
-            val moduleBResource =
-                DrawableResource(
-                    id = "drawable:icon",
-                    items =
-                        setOf(
-                            ResourceItem(
-                                emptySet(),
-                                "composeResources/test_module_b/drawable/icon.svg",
-                                -1,
-                                -1,
-                            ),
-                        ),
-                )
-            assertEquals(moduleAResource, moduleBResource)
-
-            val app = RuntimeEnvironment.getApplication()
-            val frameClock =
-                object : MonotonicFrameClock {
-                    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(0L)
-                }
-            val recomposer = Recomposer(coroutineContext + frameClock)
-            val recomposerJob = launch(frameClock) { recomposer.runRecomposeAndApplyChanges() }
-
-            var useModuleB by mutableStateOf(false)
-            val latestPainter = AtomicReference<Painter?>(null)
-
-            val composition = Composition(NoOpApplier, recomposer)
-            try {
-                composition.setContent {
-                    CompositionLocalProvider(
-                        LocalContext provides app,
-                        LocalConfiguration provides app.resources.configuration,
-                        LocalDensity provides Density(1f),
-                        LocalInspectionMode provides isInspectionMode,
-                    ) {
-                        val resource = if (useModuleB) moduleBResource else moduleAResource
-                        latestPainter.set(rememberSvgPainter(resource))
-                    }
-                }
-
-                val painterA = awaitPainterWithIntrinsicSize(Size(20f, 20f)) { latestPainter.get() }
-
-                // Switch at the exact same call site from Module A to Module B.
-                useModuleB = true
-                Snapshot.sendApplyNotifications()
-
-                val painterB = awaitPainterWithIntrinsicSize(Size(30f, 30f)) { latestPainter.get() }
-                assertNotSame(painterA, painterB)
-            } finally {
-                composition.dispose()
-                recomposer.cancel()
-                recomposerJob.cancel()
+        val app = RuntimeEnvironment.getApplication()
+        val frameClock =
+            object : MonotonicFrameClock {
+                override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(0L)
             }
+        val recomposer = Recomposer(coroutineContext + frameClock)
+        val recomposerJob = launch(frameClock) { recomposer.runRecomposeAndApplyChanges() }
+        val composition = Composition(NoOpApplier, recomposer)
+        try {
+            composition.setContent {
+                CompositionLocalProvider(
+                    LocalContext provides app,
+                    LocalConfiguration provides app.resources.configuration,
+                    LocalDensity provides Density(1f),
+                    LocalInspectionMode provides isInspectionMode,
+                    content = content,
+                )
+            }
+            verify()
         } finally {
+            composition.dispose()
+            recomposer.cancel()
+            recomposerJob.cancel()
             svgDocumentCache.clear()
         }
     }
@@ -293,7 +221,7 @@ class SvgCompositionTest {
                 if (provider() == expected) {
                     return@withTimeout
                 }
-                withContext(Dispatchers.Default) { delay(10L) }
+                delay(10L)
             }
         }
 
@@ -308,7 +236,7 @@ class SvgCompositionTest {
                 if (current != null && current.intrinsicSize == expected) {
                     return@withTimeout current
                 }
-                withContext(Dispatchers.Default) { delay(10L) }
+                delay(10L)
             }
             error("Unreachable")
         }

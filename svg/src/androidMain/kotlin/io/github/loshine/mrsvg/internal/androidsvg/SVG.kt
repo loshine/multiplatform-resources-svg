@@ -78,18 +78,8 @@ internal class SVG private constructor(private val base: SVGBase) {
     /** The contents of the `<desc>` element in the SVG document, or an empty string. */
     val documentDescription: String by base::documentDescription
 
-    /**
-     * The width of the document as specified in the SVG file.
-     *
-     * If the width in the document is specified in pixels, that value will be returned. If the
-     * value is listed with a physical unit such as "cm", then the current [renderDPI] value will be
-     * used to convert that value to pixels. If the width is missing, or in a form which can't be
-     * converted to pixels, such as "100%" for example, -1 will be returned.
-     */
-    val documentWidth: Float by base::documentWidth
-
-    /** The height of the document as specified in the SVG file. See [documentWidth]. */
-    val documentHeight: Float by base::documentHeight
+    /** Document size in CSS pixels, if it can be resolved without a viewport. */
+    val documentDimensions: SVGBase.Box? by base::documentDimensions
 
     /**
      * Unlike the resolved pixel dimensions, this distinguishes zero from missing or relative
@@ -107,30 +97,8 @@ internal class SVG private constructor(private val base: SVGBase) {
     /** The "preserveAspectRatio" attribute of the root `<svg>` element, or null if not set. */
     var documentPreserveAspectRatio: PreserveAspectRatio? by base::documentPreserveAspectRatio
 
-    /**
-     * Change the width of the document by altering the "width" attribute of the root `<svg>`
-     * element.
-     *
-     * @param value A valid SVG 'length' attribute, such as "100px" or "10cm".
-     * @throws SVGParseException if `value` cannot be parsed successfully.
-     */
-    fun setDocumentWidth(value: String) = base.setDocumentWidth(value)
-
-    /** Change the height of the document. See [setDocumentWidth]. */
-    fun setDocumentHeight(value: String) = base.setDocumentHeight(value)
-
-    /**
-     * Change the document view box by altering the "viewBox" attribute of the root `<svg>` element.
-     *
-     * The viewBox generally describes the bounding box dimensions of the document contents. A valid
-     * viewBox is necessary if you want the document scaled to fit the canvas or viewport the
-     * document is to be rendered into.
-     *
-     * By setting a viewBox that describes only a portion of the document, you can reproduce the
-     * effect of image sprites.
-     */
-    fun setDocumentViewBox(minX: Float, minY: Float, width: Float, height: Float) =
-        base.setDocumentViewBox(minX, minY, width, height)
+    /** Scale to the viewport while preserving the original user coordinates. */
+    fun normalizeToViewport(dimensions: SVGBase.Box) = base.normalizeToViewport(dimensions)
 
     companion object {
         /**

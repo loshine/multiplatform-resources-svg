@@ -18,6 +18,7 @@ package io.github.loshine.mrsvg.internal.androidsvg.utils
 import android.util.Log
 import io.github.loshine.mrsvg.internal.androidsvg.SVGExternalFileResolver
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.SvgElementBase
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl.SVGAttr
 
 /**
  * A very simple CSS parser that is not entirely compliant with the CSS spec but hopefully parses
@@ -292,7 +293,7 @@ internal class CSSParser(
             }
             scan.consume(';')
             // TODO: support CSS only values such as "inherit"
-            style.processStyleProperty(propertyName, propertyValue, isFromAttribute = false)
+            style.processStyleProperty(SVGAttr.fromString(propertyName), propertyValue)
             scan.skipWhitespace()
         } while (!scan.empty() && !scan.consume('}'))
         return style

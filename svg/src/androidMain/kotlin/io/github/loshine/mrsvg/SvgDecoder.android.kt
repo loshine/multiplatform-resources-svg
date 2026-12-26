@@ -67,34 +67,26 @@ private constructor(
 
     companion object {
         fun create(svg: SVG): AndroidSvgDocument {
-            val rawWidth = svg.documentWidth
-            val rawHeight = svg.documentHeight
+            val dimensions =
+                svg.documentDimensions?.takeIf {
+                    it.width.isPositiveFinite() && it.height.isPositiveFinite()
+                }
             val viewBox = svg.documentViewBox
-
-            val hasDocDimensions = rawWidth.isPositiveFinite() && rawHeight.isPositiveFinite()
+            val validViewBox = viewBox?.takeIf {
+                it.width().isPositiveFinite() && it.height().isPositiveFinite()
+            }
             val hasExplicitZeroDimension = svg.hasExplicitZeroDimension
-            val hasZeroOrNegativeViewBox =
-                viewBox != null &&
-                    (!viewBox.width().isPositiveFinite() || !viewBox.height().isPositiveFinite())
-            val hasValidViewBox = viewBox != null && !hasZeroOrNegativeViewBox
-
-            val isRenderable = !hasExplicitZeroDimension && !hasZeroOrNegativeViewBox
-
+            val isRenderable =
+                !hasExplicitZeroDimension && (viewBox == null || validViewBox != null)
             val defaultSizePx =
                 when {
                     hasExplicitZeroDimension -> Size.Zero
-                    hasDocDimensions -> Size(rawWidth, rawHeight)
-                    hasValidViewBox -> Size(viewBox.width(), viewBox.height())
+                    dimensions != null -> Size(dimensions.width, dimensions.height)
+                    validViewBox != null -> Size(validViewBox.width(), validViewBox.height())
                     else -> Size.Unspecified
                 }
 
-            if (isRenderable && hasDocDimensions) {
-                // Preserve the original user coordinates when scaling a fixed-size SVG.
-                if (viewBox == null) svg.setDocumentViewBox(0f, 0f, rawWidth, rawHeight)
-                svg.setDocumentWidth("100%")
-                svg.setDocumentHeight("100%")
-            }
-
+            if (isRenderable && dimensions != null) svg.normalizeToViewport(dimensions)
             return AndroidSvgDocument(svg, defaultSizePx, isRenderable)
         }
 
