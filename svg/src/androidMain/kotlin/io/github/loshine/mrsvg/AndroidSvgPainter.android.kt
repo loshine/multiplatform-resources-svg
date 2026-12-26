@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.toSize
@@ -58,7 +59,7 @@ internal class AndroidSvgPainter(
     private var previousDrawSize: Size = Size.Unspecified
     private var cachedIsCapped: Boolean = false
     private var hasRenderedContent: Boolean = false
-    internal val drawCache = SvgDrawCache()
+    internal val drawCache = SvgDrawCache(maxBitmapEdge, maxBitmapPixels)
 
     override fun applyAlpha(alpha: Float): Boolean {
         this.alpha = alpha
@@ -222,7 +223,7 @@ internal fun computeCappedBitmapSize(
  * Per-painter offscreen bitmap cache mirroring Compose's internal `DrawCache`, with automatic
  * downsizing when an oversized backing bitmap shrinks drastically.
  */
-internal class SvgDrawCache {
+internal class SvgDrawCache(private val maxEdge: Int, private val maxPixels: Long) {
     internal var cachedImage: ImageBitmap? = null
         private set
 
@@ -249,7 +250,9 @@ internal class SvgDrawCache {
                 shouldShrink(targetImage, size)
 
         if (needsReallocate) {
-            targetImage = ImageBitmap(size.width, size.height, config = ImageBitmapConfig.Argb8888)
+            val capacity = allocationSize(targetImage, size)
+            targetImage =
+                ImageBitmap(capacity.width, capacity.height, config = ImageBitmapConfig.Argb8888)
             targetCanvas = Canvas(targetImage)
             cachedImage = targetImage
             cachedCanvas = targetCanvas
@@ -259,6 +262,7 @@ internal class SvgDrawCache {
         cacheScope.draw(density, layoutDirection, targetCanvas, size.toSize()) {
             drawRect(color = Color.Black, blendMode = BlendMode.Clear)
             block()
+            extendEdges(targetImage, size)
         }
         targetImage.prepareToDraw()
     }
@@ -292,16 +296,52 @@ internal class SvgDrawCache {
                     )
                 }
             } else {
+                val source = IntSize(image.width, image.height)
                 drawImage(
                     image = image,
-                    srcSize = cachedSize,
-                    dstSize = cachedSize,
+                    srcSize = source,
+                    dstSize = source,
                     alpha = alpha,
                     colorFilter = colorFilter,
                 )
             }
         }
     }
+
+    // Linear filtering can read one pixel beyond the active area when a parent scales
+    // the painter. Replicate the boundary, including the corner, as an exact bitmap would.
+    private fun DrawScope.extendEdges(image: ImageBitmap, active: IntSize) {
+        val (width, height) = active
+        if (width < image.width) {
+            drawImage(
+                image,
+                srcOffset = IntOffset(width - 1, 0),
+                srcSize = IntSize(1, height),
+                dstOffset = IntOffset(width, 0),
+                blendMode = BlendMode.Src,
+            )
+        }
+        if (height < image.height) {
+            drawImage(
+                image,
+                srcOffset = IntOffset(0, height - 1),
+                srcSize = IntSize(minOf(width + 1, image.width), 1),
+                dstOffset = IntOffset(0, height),
+                blendMode = BlendMode.Src,
+            )
+        }
+    }
+
+    // Keep the first allocation and shrink exact. Only growing edges need spare capacity.
+    private fun allocationSize(existing: ImageBitmap?, size: IntSize): IntSize {
+        if (existing == null) return size
+        val width = if (size.width > existing.width) roundUp(size.width) else size.width
+        val height = if (size.height > existing.height) roundUp(size.height) else size.height
+        if (width > maxEdge || height > maxEdge || width.toLong() * height > maxPixels) return size
+        return IntSize(width, height)
+    }
+
+    private fun roundUp(value: Int): Int = (value + GROWTH_STEP - 1) / GROWTH_STEP * GROWTH_STEP
 
     private fun shouldShrink(existing: ImageBitmap, requested: IntSize): Boolean {
         val existingPixels = existing.width.toLong() * existing.height.toLong()
@@ -310,6 +350,7 @@ internal class SvgDrawCache {
     }
 
     private companion object {
+        const val GROWTH_STEP = 8
         const val SHRINK_THRESHOLD_PIXELS: Long = 256L * 256L
     }
 }
