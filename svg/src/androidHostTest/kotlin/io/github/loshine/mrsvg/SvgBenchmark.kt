@@ -49,16 +49,31 @@ class SvgBenchmark {
         measure("decode-example", 100) { AndroidSvgDecoder.decode(example) }
         render("draw-path", svg(path))
         render("draw-example", example)
+        render("draw-64-paths", paths, 5)
+        render(
+            "draw-text",
+            svg(
+                """<text x="5" y="50" font-size="30">AV<tspan style="font-kerning:none">AV</tspan>AV</text>""",
+            ),
+            10,
+        )
+
+        val triangle = svg("""<polygon points="0,0 100,0 0,100"/>""")
+        val points = (0 until 1024).joinToString(" ") { "${it % 160},${it * 17 % 160}" }
+        val polyline = svg("""<polyline points="$points"/>""")
+        measure("decode-triangle", 100) { AndroidSvgDecoder.decode(triangle) }
+        measure("decode-1024-points", 20) { AndroidSvgDecoder.decode(polyline) }
+        render("draw-polyline", polyline, 2)
     }
 
     private fun svg(body: String) =
         """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">$body</svg>"""
             .toByteArray()
 
-    private fun render(name: String, bytes: ByteArray) {
+    private fun render(name: String, bytes: ByteArray, count: Int = 50) {
         val document = AndroidSvgDecoder.decode(bytes)
         val canvas = Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
-        measure(name, 50) { document.renderToCanvas(canvas, 64f, 64f) }
+        measure(name, count) { document.renderToCanvas(canvas, 64f, 64f) }
     }
 
     private fun measure(name: String, count: Int, operation: () -> Any) {
