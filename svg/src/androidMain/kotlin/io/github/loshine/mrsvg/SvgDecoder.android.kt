@@ -5,10 +5,6 @@ import androidx.compose.ui.geometry.Size
 import io.github.loshine.mrsvg.internal.androidsvg.RenderOptions
 import io.github.loshine.mrsvg.internal.androidsvg.SVG
 import java.io.ByteArrayInputStream
-import java.io.InputStream
-import java.util.zip.GZIPInputStream
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
 
 /** Decoded SVG document abstraction that isolates the underlying Android SVG rendering engine. */
 internal interface SvgDocument {
@@ -96,10 +92,7 @@ private constructor(
             val viewBox = initialSvg.documentViewBox
 
             val hasDocDimensions = rawWidth.isPositiveFinite() && rawHeight.isPositiveFinite()
-            // AndroidSVG's documentWidth/Height returns -1 for missing, zero, and relative units.
-            // Only scan the root <svg> tag when positive fixed dimensions were not reported.
-            val hasExplicitZeroDimension =
-                !hasDocDimensions && hasExplicitZeroRootDimension(rawBytes)
+            val hasExplicitZeroDimension = initialSvg.hasExplicitZeroDimension
             val hasZeroOrNegativeViewBox =
                 viewBox != null &&
                     (!viewBox.width().isPositiveFinite() || !viewBox.height().isPositiveFinite())
@@ -162,55 +155,6 @@ private constructor(
             }
             return svg
         }
-
-        /**
-         * Detects explicit zero root `width`/`height` attributes (e.g. `width="0"`, `height="0PX"`,
-         * `width="0%"`), including gzip-compressed SVGs.
-         */
-        private fun hasExplicitZeroRootDimension(bytes: ByteArray): Boolean {
-            return try {
-                val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
-                val parser = factory.newPullParser()
-                openSvgInputStream(bytes).use { stream ->
-                    parser.setInput(stream, null)
-                    var event = parser.eventType
-                    while (event != XmlPullParser.END_DOCUMENT) {
-                        if (event == XmlPullParser.START_TAG) {
-                            val widthAttr = parser.getAttributeValue(null, "width")
-                            val heightAttr = parser.getAttributeValue(null, "height")
-                            return isZeroSvgLength(widthAttr) || isZeroSvgLength(heightAttr)
-                        }
-                        event = parser.next()
-                    }
-                }
-                false
-            } catch (_: Exception) {
-                false
-            }
-        }
-
-        private fun openSvgInputStream(bytes: ByteArray): InputStream {
-            val raw = ByteArrayInputStream(bytes)
-            val isGzip =
-                bytes.size >= 2 &&
-                    ((bytes[0].toInt() and 0xFF) or ((bytes[1].toInt() and 0xFF) shl 8)) ==
-                        GZIPInputStream.GZIP_MAGIC
-            return if (isGzip) GZIPInputStream(raw) else raw
-        }
-
-        private fun isZeroSvgLength(raw: String?): Boolean {
-            if (raw.isNullOrBlank()) return false
-            val trimmed = raw.trim()
-            val match = SVG_LENGTH_REGEX.matchEntire(trimmed) ?: return false
-            val value = match.groupValues[1].toFloatOrNull() ?: return false
-            return value == 0f
-        }
-
-        private val SVG_LENGTH_REGEX =
-            Regex(
-                """^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?:px|pt|pc|mm|cm|in|em|ex|%)?$""",
-                RegexOption.IGNORE_CASE,
-            )
 
         private fun Float.isPositiveFinite(): Boolean = isFinite() && this > 0f
     }

@@ -74,6 +74,16 @@ internal class SVG private constructor(private val base: SVGBase) {
     /** The height of the document as specified in the SVG file. See [documentWidth]. */
     val documentHeight: Float by base::documentHeight
 
+    /**
+     * Unlike the resolved pixel dimensions, this distinguishes zero from missing or relative
+     * lengths.
+     */
+    val hasExplicitZeroDimension: Boolean
+        get() {
+            val root = base.rootElement ?: return false
+            return root.width?.isZero == true || root.height?.isZero == true
+        }
+
     /** The viewBox attribute of the current SVG document, or null if not set. */
     val documentViewBox: RectF? by base::documentViewBox
 

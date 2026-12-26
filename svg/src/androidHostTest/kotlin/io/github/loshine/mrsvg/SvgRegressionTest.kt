@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.ui.geometry.Size
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.CSSFontVariationSettings
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
@@ -23,6 +24,31 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun onlyExplicitZeroRootLengthsSuppressAValidViewBox() {
+        fun decode(dimensions: String): SvgDocument {
+            val xml =
+                """
+                <svg xmlns="http://www.w3.org/2000/svg" $dimensions viewBox="0 0 24 16">
+                    <svg width="0" height="0"/>
+                    <rect width="24" height="16"/>
+                </svg>
+                """
+            return AndroidSvgDecoder.decode(xml.toByteArray())
+        }
+
+        for (dimensions in listOf("", "width='100%' height='50%'", "height='1em'")) {
+            val document = decode(dimensions)
+            assertEquals(true, document.isRenderable, dimensions)
+            assertEquals(Size(24f, 16f), document.defaultSizePx, dimensions)
+        }
+        for (dimensions in listOf("width='0%'", "height='0em'", "width='0e2px'")) {
+            val document = decode(dimensions)
+            assertEquals(false, document.isRenderable, dimensions)
+            assertEquals(Size.Zero, document.defaultSizePx, dimensions)
+        }
+    }
+
     @Test
     fun fontVariationSettingsReflectAxesAddedAfterAnEmptyRead() {
         val settings = CSSFontVariationSettings()
