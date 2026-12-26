@@ -3191,15 +3191,19 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
         val compositing = pushLayer(objFillOpacity.orFail())
 
-        // For each Y step, then each X step
+        // At large coordinates a positive tile size can round away, even partway through a row.
         var stepY = originY
         while (stepY < bottom) {
+            val nextY = stepY + h
+            if (nextY <= stepY) break
             var stepX = originX
             while (stepX < right) {
+                val nextX = stepX + w
+                if (nextX <= stepX) break
                 renderPatternTile(obj, pattern, Box(stepX, stepY, w, h), positioning)
-                stepX += w
+                stepX = nextX
             }
-            stepY += h
+            stepY = nextY
         }
 
         if (compositing) popLayer(pattern)

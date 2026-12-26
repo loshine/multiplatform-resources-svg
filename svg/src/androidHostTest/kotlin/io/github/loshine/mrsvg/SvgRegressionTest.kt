@@ -487,6 +487,48 @@ class SvgRegressionTest {
     }
 
     @Test
+    fun inheritedPatternStopsWhenTileWidthCannotAdvanceX() {
+        checkPatternProgress(x = 8388608, y = 0, width = 0.25f, height = 16f)
+    }
+
+    @Test
+    fun inheritedPatternStopsWhenYCanNoLongerAdvance() {
+        // The first few rows advance until the Float spacing doubles at 2^23.
+        val bitmap = checkPatternProgress(x = 0, y = 8388606, width = 16f, height = 0.5f)
+        assertEquals(255, Color.red(bitmap.getPixel(4, 4)))
+    }
+
+    private fun checkPatternProgress(x: Int, y: Int, width: Float, height: Float): Bitmap {
+        val svg =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="$x $y 16 16">
+                <defs>
+                    <pattern id="base" patternUnits="userSpaceOnUse" width="$width" height="$height">
+                        <rect width="$width" height="$height" fill="red"/>
+                    </pattern>
+                    <pattern id="tile" href="#base"/>
+                </defs>
+                <rect x="$x" y="$y" width="8" height="8" fill="url(#tile)" fill-opacity="0.5"/>
+                <rect x="${x + 8}" y="${y + 8}" width="8" height="8" fill="blue"/>
+            </svg>
+            """
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val canvas =
+            object : Canvas(bitmap) {
+                private var translations = 0
+
+                override fun translate(dx: Float, dy: Float) {
+                    // Bound the test even if a regression repeats the same tile forever.
+                    check(++translations <= 64) { "Pattern stuck at ($dx, $dy)" }
+                    super.translate(dx, dy)
+                }
+            }
+        AndroidSvgDecoder.decode(svg.toByteArray()).renderToCanvas(canvas, 64f, 64f)
+        assertEquals(Color.BLUE, bitmap.getPixel(48, 48))
+        return bitmap
+    }
+
+    @Test
     fun radialGradientDefaultsEachMissingFocusCoordinateToItsCenter() {
         fun gradient(focus: String) =
             render(
