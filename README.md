@@ -91,7 +91,7 @@ fun MyIcon() {
 
 This library wouldn't be possible without the following amazing open-source project:
 
-- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): A powerful SVG rendering library for Android. A modified copy of its source is [vendored](svg/src/androidMain/java/io/github/loshine/mrsvg/internal/androidsvg/README.md) in this library under the Apache License 2.0.
+- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): A powerful SVG rendering library for Android. A modified copy of its source is [vendored](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md) in this library under the Apache License 2.0.
 
 ## License
 

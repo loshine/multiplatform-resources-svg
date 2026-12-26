@@ -91,7 +91,7 @@ fun MyIcon() {
 
 感谢以下优秀的开源项目，为本库提供了核心支持：
 
-- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): 为 Android 平台提供了强大的 SVG 渲染能力。本库按 Apache License 2.0 [内置了其源码的修改版](svg/src/androidMain/java/io/github/loshine/mrsvg/internal/androidsvg/README.md)。
+- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): 为 Android 平台提供了强大的 SVG 渲染能力。本库按 Apache License 2.0 [内置了其源码的修改版](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md)。
 
 ## 许可证
 

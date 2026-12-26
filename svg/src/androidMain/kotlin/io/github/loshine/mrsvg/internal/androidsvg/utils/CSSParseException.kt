@@ -13,22 +13,7 @@
    See the License for the specific language governing permissions and
    limitations under the License.
 */
+package io.github.loshine.mrsvg.internal.androidsvg.utils
 
-package io.github.loshine.mrsvg.internal.androidsvg.utils;
-
-/*
- * Thrown by the CSS parser if a problem is found while parsing a CSS file.
- */
-
-public class CSSParseException extends Exception
-{
-   public CSSParseException(String msg)
-   {
-      super(msg);
-   }
-
-   public CSSParseException(String msg, Exception cause)
-   {
-      super(msg, cause);
-   }
-}
+/** Thrown by the CSS parser if a problem is found while parsing a CSS file. */
+internal class CSSParseException(message: String) : Exception(message)
