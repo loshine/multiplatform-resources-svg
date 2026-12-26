@@ -17,6 +17,7 @@ package io.github.loshine.mrsvg.internal.androidsvg.utils
 
 import android.util.Log
 import android.util.Xml
+import androidx.annotation.IntDef
 import io.github.loshine.mrsvg.internal.androidsvg.PreserveAspectRatio
 import io.github.loshine.mrsvg.internal.androidsvg.SVGExternalFileResolver
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
@@ -63,7 +64,7 @@ internal class SVGParserImpl(
     private var ignoreDepth = 0
 
     // For handling <title> and <desc>
-    private var metadataTag: SVGElem? = null
+    @field:SVGElem private var metadataTag: Int? = null
     private var metadataElementContents: StringBuilder? = null
 
     // For handling <style>
@@ -77,45 +78,115 @@ internal class SVGParserImpl(
      * elements for SVG fonts and glyphs, `color-profile`, `cursor`, `feConvolveMatrix`, `feTile`,
      * `foreignObject`, `metadata`, `script`.
      */
-    private enum class SVGElem {
-        svg,
-        a,
-        circle,
-        clipPath,
-        defs,
-        desc,
-        ellipse,
-        filter,
-        g,
-        image,
-        line,
-        linearGradient,
-        marker,
-        mask,
-        path,
-        pattern,
-        polygon,
-        polyline,
-        radialGradient,
-        rect,
-        solidColor,
-        stop,
-        style,
-        switch,
-        symbol,
-        text,
-        textPath,
-        title,
-        tref,
-        tspan,
-        use,
-        view,
-        UNSUPPORTED;
-
+    @IntDef(
+        SVGElem.SVG,
+        SVGElem.A,
+        SVGElem.CIRCLE,
+        SVGElem.CLIP_PATH,
+        SVGElem.DEFS,
+        SVGElem.DESC,
+        SVGElem.ELLIPSE,
+        SVGElem.FILTER,
+        SVGElem.G,
+        SVGElem.IMAGE,
+        SVGElem.LINE,
+        SVGElem.LINEAR_GRADIENT,
+        SVGElem.MARKER,
+        SVGElem.MASK,
+        SVGElem.PATH,
+        SVGElem.PATTERN,
+        SVGElem.POLYGON,
+        SVGElem.POLYLINE,
+        SVGElem.RADIAL_GRADIENT,
+        SVGElem.RECT,
+        SVGElem.SOLID_COLOR,
+        SVGElem.STOP,
+        SVGElem.STYLE,
+        SVGElem.SWITCH,
+        SVGElem.SYMBOL,
+        SVGElem.TEXT,
+        SVGElem.TEXT_PATH,
+        SVGElem.TITLE,
+        SVGElem.TREF,
+        SVGElem.TSPAN,
+        SVGElem.USE,
+        SVGElem.VIEW,
+        SVGElem.UNSUPPORTED,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    private annotation class SVGElem {
         companion object {
-            private val byTag = entries.associateBy { it.name }
+            const val SVG = 0
+            const val A = 1
+            const val CIRCLE = 2
+            const val CLIP_PATH = 3
+            const val DEFS = 4
+            const val DESC = 5
+            const val ELLIPSE = 6
+            const val FILTER = 7
+            const val G = 8
+            const val IMAGE = 9
+            const val LINE = 10
+            const val LINEAR_GRADIENT = 11
+            const val MARKER = 12
+            const val MASK = 13
+            const val PATH = 14
+            const val PATTERN = 15
+            const val POLYGON = 16
+            const val POLYLINE = 17
+            const val RADIAL_GRADIENT = 18
+            const val RECT = 19
+            const val SOLID_COLOR = 20
+            const val STOP = 21
+            const val STYLE = 22
+            const val SWITCH = 23
+            const val SYMBOL = 24
+            const val TEXT = 25
+            const val TEXT_PATH = 26
+            const val TITLE = 27
+            const val TREF = 28
+            const val TSPAN = 29
+            const val USE = 30
+            const val VIEW = 31
+            const val UNSUPPORTED = 32
 
-            fun fromString(tag: String): SVGElem = byTag[tag] ?: UNSUPPORTED
+            @SVGElem
+            fun fromString(value: String): Int =
+                when (value) {
+                    "svg" -> SVG
+                    "a" -> A
+                    "circle" -> CIRCLE
+                    "clipPath" -> CLIP_PATH
+                    "defs" -> DEFS
+                    "desc" -> DESC
+                    "ellipse" -> ELLIPSE
+                    "filter" -> FILTER
+                    "g" -> G
+                    "image" -> IMAGE
+                    "line" -> LINE
+                    "linearGradient" -> LINEAR_GRADIENT
+                    "marker" -> MARKER
+                    "mask" -> MASK
+                    "path" -> PATH
+                    "pattern" -> PATTERN
+                    "polygon" -> POLYGON
+                    "polyline" -> POLYLINE
+                    "radialGradient" -> RADIAL_GRADIENT
+                    "rect" -> RECT
+                    "solidColor" -> SOLID_COLOR
+                    "stop" -> STOP
+                    "style" -> STYLE
+                    "switch" -> SWITCH
+                    "symbol" -> SYMBOL
+                    "text" -> TEXT
+                    "textPath" -> TEXT_PATH
+                    "title" -> TITLE
+                    "tref" -> TREF
+                    "tspan" -> TSPAN
+                    "use" -> USE
+                    "view" -> VIEW
+                    else -> UNSUPPORTED
+                }
         }
     }
 
@@ -309,41 +380,41 @@ internal class SVGParserImpl(
         if (uri != SVG_NAMESPACE && uri != "") return
 
         when (val elem = SVGElem.fromString(tag)) {
-            SVGElem.svg -> svg(attributes)
-            SVGElem.g -> container(SVGBase.Group(), attributes)
-            SVGElem.defs -> container(SVGBase.Defs(), attributes)
-            SVGElem.a -> a(attributes)
-            SVGElem.use -> use(attributes)
-            SVGElem.path -> path(attributes)
-            SVGElem.rect -> rect(attributes)
-            SVGElem.circle -> circle(attributes)
-            SVGElem.ellipse -> ellipse(attributes)
-            SVGElem.line -> line(attributes)
-            SVGElem.polyline -> polyLine(PolyLine(), attributes)
-            SVGElem.polygon -> polyLine(SVGBase.Polygon(), attributes)
-            SVGElem.text ->
+            SVGElem.SVG -> svg(attributes)
+            SVGElem.G -> container(SVGBase.Group(), attributes)
+            SVGElem.DEFS -> container(SVGBase.Defs(), attributes)
+            SVGElem.A -> a(attributes)
+            SVGElem.USE -> use(attributes)
+            SVGElem.PATH -> path(attributes)
+            SVGElem.RECT -> rect(attributes)
+            SVGElem.CIRCLE -> circle(attributes)
+            SVGElem.ELLIPSE -> ellipse(attributes)
+            SVGElem.LINE -> line(attributes)
+            SVGElem.POLYLINE -> polyLine(PolyLine(), attributes)
+            SVGElem.POLYGON -> polyLine(SVGBase.Polygon(), attributes)
+            SVGElem.TEXT ->
                 container(SVGBase.Text(), attributes) {
                     parseAttributesTextPosition(it, attributes)
                 }
-            SVGElem.tspan -> tspan(attributes)
-            SVGElem.tref -> tref(attributes)
-            SVGElem.switch -> container(SVGBase.Switch(), attributes)
-            SVGElem.symbol -> container(SVGBase.Symbol(), attributes)
-            SVGElem.marker -> marker(attributes)
-            SVGElem.linearGradient -> linearGradient(attributes)
-            SVGElem.radialGradient -> radialGradient(attributes)
-            SVGElem.stop -> stop(attributes)
-            SVGElem.title,
-            SVGElem.desc -> metadataTag = elem
-            SVGElem.clipPath -> clipPath(attributes)
-            SVGElem.textPath -> textPath(attributes)
-            SVGElem.pattern -> pattern(attributes)
-            SVGElem.image -> image(attributes)
-            SVGElem.view -> container(SVGBase.View(), attributes)
-            SVGElem.mask -> mask(attributes)
-            SVGElem.style -> style(attributes)
-            SVGElem.solidColor -> container(SVGBase.SolidColor(), attributes)
-            SVGElem.filter -> filterElement(FilterElements.Filter(), attributes)
+            SVGElem.TSPAN -> tspan(attributes)
+            SVGElem.TREF -> tref(attributes)
+            SVGElem.SWITCH -> container(SVGBase.Switch(), attributes)
+            SVGElem.SYMBOL -> container(SVGBase.Symbol(), attributes)
+            SVGElem.MARKER -> marker(attributes)
+            SVGElem.LINEAR_GRADIENT -> linearGradient(attributes)
+            SVGElem.RADIAL_GRADIENT -> radialGradient(attributes)
+            SVGElem.STOP -> stop(attributes)
+            SVGElem.TITLE,
+            SVGElem.DESC -> metadataTag = elem
+            SVGElem.CLIP_PATH -> clipPath(attributes)
+            SVGElem.TEXT_PATH -> textPath(attributes)
+            SVGElem.PATTERN -> pattern(attributes)
+            SVGElem.IMAGE -> image(attributes)
+            SVGElem.VIEW -> container(SVGBase.View(), attributes)
+            SVGElem.MASK -> mask(attributes)
+            SVGElem.STYLE -> style(attributes)
+            SVGElem.SOLID_COLOR -> container(SVGBase.SolidColor(), attributes)
+            SVGElem.FILTER -> filterElement(FilterElements.Filter(), attributes)
             SVGElem.UNSUPPORTED -> {
                 if (currentElement is FilterElement) {
                     val primitive = FilterElements.create(tag)
@@ -394,43 +465,43 @@ internal class SVGParserImpl(
         if (uri != SVG_NAMESPACE && uri != "") return
 
         when (SVGElem.fromString(tag)) {
-            SVGElem.title,
-            SVGElem.desc -> {
+            SVGElem.TITLE,
+            SVGElem.DESC -> {
                 metadataElementContents?.let {
-                    if (metadataTag == SVGElem.title) svgDocument.title = it.toString()
+                    if (metadataTag == SVGElem.TITLE) svgDocument.title = it.toString()
                     else svgDocument.desc = it.toString()
                     it.clear()
                 }
                 metadataTag = null
             }
-            SVGElem.style ->
+            SVGElem.STYLE ->
                 styleElementContents?.let {
                     // Until there are any contents, upstream takes all further text for CSS
                     inStyleElement = false
                     parseCSSStyleSheet(it.toString())
                     it.clear()
                 }
-            SVGElem.svg,
-            SVGElem.g,
-            SVGElem.defs,
-            SVGElem.a,
-            SVGElem.use,
-            SVGElem.image,
-            SVGElem.text,
-            SVGElem.tspan,
-            SVGElem.switch,
-            SVGElem.symbol,
-            SVGElem.marker,
-            SVGElem.linearGradient,
-            SVGElem.radialGradient,
-            SVGElem.stop,
-            SVGElem.clipPath,
-            SVGElem.textPath,
-            SVGElem.pattern,
-            SVGElem.view,
-            SVGElem.mask,
-            SVGElem.solidColor,
-            SVGElem.filter -> {
+            SVGElem.SVG,
+            SVGElem.G,
+            SVGElem.DEFS,
+            SVGElem.A,
+            SVGElem.USE,
+            SVGElem.IMAGE,
+            SVGElem.TEXT,
+            SVGElem.TSPAN,
+            SVGElem.SWITCH,
+            SVGElem.SYMBOL,
+            SVGElem.MARKER,
+            SVGElem.LINEAR_GRADIENT,
+            SVGElem.RADIAL_GRADIENT,
+            SVGElem.STOP,
+            SVGElem.CLIP_PATH,
+            SVGElem.TEXT_PATH,
+            SVGElem.PATTERN,
+            SVGElem.VIEW,
+            SVGElem.MASK,
+            SVGElem.SOLID_COLOR,
+            SVGElem.FILTER -> {
                 // This situation has been reported by a user. But I am unable to reproduce this
                 // fault. If you can get this error please add your SVG file to
                 // https://github.com/BigBadaboom/androidsvg/issues/177
@@ -441,14 +512,14 @@ internal class SVGParserImpl(
                 currentElement = element.parent
             }
             // These don't become the current element
-            SVGElem.circle,
-            SVGElem.ellipse,
-            SVGElem.line,
-            SVGElem.path,
-            SVGElem.polygon,
-            SVGElem.polyline,
-            SVGElem.rect,
-            SVGElem.tref -> {}
+            SVGElem.CIRCLE,
+            SVGElem.ELLIPSE,
+            SVGElem.LINE,
+            SVGElem.PATH,
+            SVGElem.POLYGON,
+            SVGElem.POLYLINE,
+            SVGElem.RECT,
+            SVGElem.TREF -> {}
             SVGElem.UNSUPPORTED -> {
                 val element = currentElement
                 if (element is FilterElement && element.nodeName == tag) {
@@ -523,7 +594,7 @@ internal class SVGParserImpl(
     ): T = element(obj, attributes, parseAttributes).also { currentElement = it }
 
     private inline fun Attributes.forEachAttribute(
-        action: (attribute: SVGAttr, value: String, index: Int) -> Unit,
+        action: (attribute: Int, value: String, index: Int) -> Unit,
     ) {
         for (i in 0..<length) {
             action(SVGAttr.fromString(getLocalName(i)), getTrimmedValue(i), i)
@@ -543,10 +614,10 @@ internal class SVGParserImpl(
         parseCommonAttributes(obj, attributes)
         attributes.forEachAttribute { attribute, value, _ ->
             when (attribute) {
-                SVGAttr.x -> obj.x = parseLength(value)
-                SVGAttr.y -> obj.y = parseLength(value)
-                SVGAttr.width -> obj.width = parseNonNegativeLength(value, "svg", attribute)
-                SVGAttr.height -> obj.height = parseNonNegativeLength(value, "svg", attribute)
+                SVGAttr.X -> obj.x = parseLength(value)
+                SVGAttr.Y -> obj.y = parseLength(value)
+                SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "svg", attribute)
+                SVGAttr.HEIGHT -> obj.height = parseNonNegativeLength(value, "svg", attribute)
                 else -> {}
             }
         }
@@ -557,7 +628,7 @@ internal class SVGParserImpl(
     private fun a(attributes: Attributes) =
         container(SVGBase.A(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, i ->
-                if (attribute == SVGAttr.href && attributes.isHref(i)) obj.href = value
+                if (attribute == SVGAttr.HREF && attributes.isHref(i)) obj.href = value
             }
         }
 
@@ -565,11 +636,11 @@ internal class SVGParserImpl(
         container(SVGBase.Use(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, i ->
                 when (attribute) {
-                    SVGAttr.x -> obj.x = parseLength(value)
-                    SVGAttr.y -> obj.y = parseLength(value)
-                    SVGAttr.width -> obj.width = parseNonNegativeLength(value, "use", attribute)
-                    SVGAttr.height -> obj.height = parseNonNegativeLength(value, "use", attribute)
-                    SVGAttr.href if attributes.isHref(i) -> obj.href = value
+                    SVGAttr.X -> obj.x = parseLength(value)
+                    SVGAttr.Y -> obj.y = parseLength(value)
+                    SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "use", attribute)
+                    SVGAttr.HEIGHT -> obj.height = parseNonNegativeLength(value, "use", attribute)
+                    SVGAttr.HREF if attributes.isHref(i) -> obj.href = value
                     else -> {}
                 }
             }
@@ -579,13 +650,13 @@ internal class SVGParserImpl(
         container(SVGBase.Image(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, i ->
                 when (attribute) {
-                    SVGAttr.x -> obj.x = parseLength(value)
-                    SVGAttr.y -> obj.y = parseLength(value)
+                    SVGAttr.X -> obj.x = parseLength(value)
+                    SVGAttr.Y -> obj.y = parseLength(value)
                     // The error messages of upstream say <use>
-                    SVGAttr.width -> obj.width = parseNonNegativeLength(value, "use", attribute)
-                    SVGAttr.height -> obj.height = parseNonNegativeLength(value, "use", attribute)
-                    SVGAttr.href if attributes.isHref(i) -> obj.href = value
-                    SVGAttr.preserveAspectRatio ->
+                    SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "use", attribute)
+                    SVGAttr.HEIGHT -> obj.height = parseNonNegativeLength(value, "use", attribute)
+                    SVGAttr.HREF if attributes.isHref(i) -> obj.href = value
+                    SVGAttr.PRESERVE_ASPECT_RATIO ->
                         obj.preserveAspectRatio = PreserveAspectRatio.of(value)
                     else -> {}
                 }
@@ -596,8 +667,8 @@ internal class SVGParserImpl(
         element(SVGBase.Path(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.d -> obj.d = parsePath(value)
-                    SVGAttr.pathLength -> {
+                    SVGAttr.D -> obj.d = parsePath(value)
+                    SVGAttr.PATH_LENGTH -> {
                         val pathLength = parseFloat(value)
                         if (pathLength < 0f) {
                             throw SVGParseException(
@@ -615,12 +686,12 @@ internal class SVGParserImpl(
         element(SVGBase.Rect(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.x -> obj.x = parseLength(value)
-                    SVGAttr.y -> obj.y = parseLength(value)
-                    SVGAttr.width -> obj.width = parseNonNegativeLength(value, "rect", attribute)
-                    SVGAttr.height -> obj.height = parseNonNegativeLength(value, "rect", attribute)
-                    SVGAttr.rx -> obj.rx = parseNonNegativeLength(value, "rect", attribute)
-                    SVGAttr.ry -> obj.ry = parseNonNegativeLength(value, "rect", attribute)
+                    SVGAttr.X -> obj.x = parseLength(value)
+                    SVGAttr.Y -> obj.y = parseLength(value)
+                    SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "rect", attribute)
+                    SVGAttr.HEIGHT -> obj.height = parseNonNegativeLength(value, "rect", attribute)
+                    SVGAttr.RX -> obj.rx = parseNonNegativeLength(value, "rect", attribute)
+                    SVGAttr.RY -> obj.ry = parseNonNegativeLength(value, "rect", attribute)
                     else -> {}
                 }
             }
@@ -630,9 +701,9 @@ internal class SVGParserImpl(
         element(SVGBase.Circle(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.cx -> obj.cx = parseLength(value)
-                    SVGAttr.cy -> obj.cy = parseLength(value)
-                    SVGAttr.r -> obj.r = parseNonNegativeLength(value, "circle", attribute)
+                    SVGAttr.CX -> obj.cx = parseLength(value)
+                    SVGAttr.CY -> obj.cy = parseLength(value)
+                    SVGAttr.R -> obj.r = parseNonNegativeLength(value, "circle", attribute)
                     else -> {}
                 }
             }
@@ -642,10 +713,10 @@ internal class SVGParserImpl(
         element(SVGBase.Ellipse(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.cx -> obj.cx = parseLength(value)
-                    SVGAttr.cy -> obj.cy = parseLength(value)
-                    SVGAttr.rx -> obj.rx = parseNonNegativeLength(value, "ellipse", attribute)
-                    SVGAttr.ry -> obj.ry = parseNonNegativeLength(value, "ellipse", attribute)
+                    SVGAttr.CX -> obj.cx = parseLength(value)
+                    SVGAttr.CY -> obj.cy = parseLength(value)
+                    SVGAttr.RX -> obj.rx = parseNonNegativeLength(value, "ellipse", attribute)
+                    SVGAttr.RY -> obj.ry = parseNonNegativeLength(value, "ellipse", attribute)
                     else -> {}
                 }
             }
@@ -655,10 +726,10 @@ internal class SVGParserImpl(
         element(SVGBase.Line(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.x1 -> obj.x1 = parseLength(value)
-                    SVGAttr.y1 -> obj.y1 = parseLength(value)
-                    SVGAttr.x2 -> obj.x2 = parseLength(value)
-                    SVGAttr.y2 -> obj.y2 = parseLength(value)
+                    SVGAttr.X1 -> obj.x1 = parseLength(value)
+                    SVGAttr.Y1 -> obj.y1 = parseLength(value)
+                    SVGAttr.X2 -> obj.x2 = parseLength(value)
+                    SVGAttr.Y2 -> obj.y2 = parseLength(value)
                     else -> {}
                 }
             }
@@ -668,17 +739,17 @@ internal class SVGParserImpl(
     private fun polyLine(obj: PolyLine, attributes: Attributes) =
         element(obj, attributes) {
             attributes.forEachAttribute { attribute, value, _ ->
-                if (attribute == SVGAttr.points) obj.points = parsePoints(value, obj.nodeName)
+                if (attribute == SVGAttr.POINTS) obj.points = parsePoints(value, obj.nodeName)
             }
         }
 
     private fun parseAttributesTextPosition(obj: TextPositionedContainer, attributes: Attributes) =
         attributes.forEachAttribute { attribute, value, _ ->
             when (attribute) {
-                SVGAttr.x -> obj.x = parseLengthList(value)
-                SVGAttr.y -> obj.y = parseLengthList(value)
-                SVGAttr.dx -> obj.dx = parseLengthList(value)
-                SVGAttr.dy -> obj.dy = parseLengthList(value)
+                SVGAttr.X -> obj.x = parseLengthList(value)
+                SVGAttr.Y -> obj.y = parseLengthList(value)
+                SVGAttr.DX -> obj.dx = parseLengthList(value)
+                SVGAttr.DY -> obj.dy = parseLengthList(value)
                 else -> {}
             }
         }
@@ -699,7 +770,7 @@ internal class SVGParserImpl(
         val obj =
             element(SVGBase.TRef(), attributes) { obj ->
                 attributes.forEachAttribute { attribute, value, i ->
-                    if (attribute == SVGAttr.href && attributes.isHref(i)) obj.href = value
+                    if (attribute == SVGAttr.HREF && attributes.isHref(i)) obj.href = value
                 }
             }
         obj.textRoot = findTextRoot(obj)
@@ -710,8 +781,8 @@ internal class SVGParserImpl(
             container(SVGBase.TextPath(), attributes) { obj ->
                 attributes.forEachAttribute { attribute, value, i ->
                     when (attribute) {
-                        SVGAttr.href if attributes.isHref(i) -> obj.href = value
-                        SVGAttr.startOffset -> obj.startOffset = parseLength(value)
+                        SVGAttr.HREF if attributes.isHref(i) -> obj.href = value
+                        SVGAttr.START_OFFSET -> obj.startOffset = parseLength(value)
                         else -> {}
                     }
                 }
@@ -735,16 +806,16 @@ internal class SVGParserImpl(
         container(SVGBase.Marker(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.refX -> obj.refX = parseLength(value)
-                    SVGAttr.refY -> obj.refY = parseLength(value)
-                    SVGAttr.markerWidth ->
+                    SVGAttr.REF_X -> obj.refX = parseLength(value)
+                    SVGAttr.REF_Y -> obj.refY = parseLength(value)
+                    SVGAttr.MARKER_WIDTH ->
                         obj.markerWidth = parseNonNegativeLength(value, "marker", attribute)
-                    SVGAttr.markerHeight ->
+                    SVGAttr.MARKER_HEIGHT ->
                         obj.markerHeight = parseNonNegativeLength(value, "marker", attribute)
-                    SVGAttr.markerUnits ->
+                    SVGAttr.MARKER_UNITS ->
                         obj.markerUnitsAreUser =
                             parseUnitsAreUser(value, attribute, otherUnits = "strokeWidth")
-                    SVGAttr.orient ->
+                    SVGAttr.ORIENT ->
                         obj.orient = if (value == "auto") Float.NaN else parseFloat(value)
                     else -> {}
                 }
@@ -756,10 +827,10 @@ internal class SVGParserImpl(
             parseAttributesGradient(obj, attributes)
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.x1 -> obj.x1 = parseLength(value)
-                    SVGAttr.y1 -> obj.y1 = parseLength(value)
-                    SVGAttr.x2 -> obj.x2 = parseLength(value)
-                    SVGAttr.y2 -> obj.y2 = parseLength(value)
+                    SVGAttr.X1 -> obj.x1 = parseLength(value)
+                    SVGAttr.Y1 -> obj.y1 = parseLength(value)
+                    SVGAttr.X2 -> obj.x2 = parseLength(value)
+                    SVGAttr.Y2 -> obj.y2 = parseLength(value)
                     else -> {}
                 }
             }
@@ -770,12 +841,12 @@ internal class SVGParserImpl(
             parseAttributesGradient(obj, attributes)
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.cx -> obj.cx = parseLength(value)
-                    SVGAttr.cy -> obj.cy = parseLength(value)
-                    SVGAttr.r -> obj.r = parseNonNegativeLength(value, "radialGradient", attribute)
-                    SVGAttr.fx -> obj.fx = parseLength(value)
-                    SVGAttr.fy -> obj.fy = parseLength(value)
-                    SVGAttr.fr ->
+                    SVGAttr.CX -> obj.cx = parseLength(value)
+                    SVGAttr.CY -> obj.cy = parseLength(value)
+                    SVGAttr.R -> obj.r = parseNonNegativeLength(value, "radialGradient", attribute)
+                    SVGAttr.FX -> obj.fx = parseLength(value)
+                    SVGAttr.FY -> obj.fy = parseLength(value)
+                    SVGAttr.FR ->
                         obj.fr = parseNonNegativeLength(value, "radialGradient", attribute)
                     else -> {}
                 }
@@ -785,16 +856,16 @@ internal class SVGParserImpl(
     private fun parseAttributesGradient(obj: GradientElement, attributes: Attributes) =
         attributes.forEachAttribute { attribute, value, i ->
             when (attribute) {
-                SVGAttr.gradientUnits ->
+                SVGAttr.GRADIENT_UNITS ->
                     obj.gradientUnitsAreUser = parseUnitsAreUser(value, attribute)
-                SVGAttr.gradientTransform -> obj.gradientTransform = parseTransformList(value)
-                SVGAttr.spreadMethod ->
+                SVGAttr.GRADIENT_TRANSFORM -> obj.gradientTransform = parseTransformList(value)
+                SVGAttr.SPREAD_METHOD ->
                     obj.spreadMethod =
-                        GradientSpread.entries.find { it.name == value }
+                        GradientSpread.fromString(value)
                             ?: throw SVGParseException(
                                 "Invalid spreadMethod attribute. \"$value\" is not a valid value.",
                             )
-                SVGAttr.href if attributes.isHref(i) -> obj.href = value
+                SVGAttr.HREF if attributes.isHref(i) -> obj.href = value
                 else -> {}
             }
         }
@@ -805,7 +876,7 @@ internal class SVGParserImpl(
         )
         container(SVGBase.Stop(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
-                if (attribute == SVGAttr.offset) obj.offset = parseGradientOffset(value)
+                if (attribute == SVGAttr.OFFSET) obj.offset = parseGradientOffset(value)
             }
         }
     }
@@ -827,7 +898,7 @@ internal class SVGParserImpl(
     private fun clipPath(attributes: Attributes) =
         container(SVGBase.ClipPath(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
-                if (attribute == SVGAttr.clipPathUnits) {
+                if (attribute == SVGAttr.CLIP_PATH_UNITS) {
                     obj.clipPathUnitsAreUser = parseUnitsAreUser(value, attribute)
                 }
             }
@@ -837,17 +908,17 @@ internal class SVGParserImpl(
         container(SVGBase.Pattern(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, i ->
                 when (attribute) {
-                    SVGAttr.patternUnits ->
+                    SVGAttr.PATTERN_UNITS ->
                         obj.patternUnitsAreUser = parseUnitsAreUser(value, attribute)
-                    SVGAttr.patternContentUnits ->
+                    SVGAttr.PATTERN_CONTENT_UNITS ->
                         obj.patternContentUnitsAreUser = parseUnitsAreUser(value, attribute)
-                    SVGAttr.patternTransform -> obj.patternTransform = parseTransformList(value)
-                    SVGAttr.x -> obj.x = parseLength(value)
-                    SVGAttr.y -> obj.y = parseLength(value)
-                    SVGAttr.width -> obj.width = parseNonNegativeLength(value, "pattern", attribute)
-                    SVGAttr.height ->
+                    SVGAttr.PATTERN_TRANSFORM -> obj.patternTransform = parseTransformList(value)
+                    SVGAttr.X -> obj.x = parseLength(value)
+                    SVGAttr.Y -> obj.y = parseLength(value)
+                    SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "pattern", attribute)
+                    SVGAttr.HEIGHT ->
                         obj.height = parseNonNegativeLength(value, "pattern", attribute)
-                    SVGAttr.href if attributes.isHref(i) -> obj.href = value
+                    SVGAttr.HREF if attributes.isHref(i) -> obj.href = value
                     else -> {}
                 }
             }
@@ -857,13 +928,13 @@ internal class SVGParserImpl(
         container(SVGBase.Mask(), attributes) { obj ->
             attributes.forEachAttribute { attribute, value, _ ->
                 when (attribute) {
-                    SVGAttr.maskUnits -> obj.maskUnitsAreUser = parseUnitsAreUser(value, attribute)
-                    SVGAttr.maskContentUnits ->
+                    SVGAttr.MASK_UNITS -> obj.maskUnitsAreUser = parseUnitsAreUser(value, attribute)
+                    SVGAttr.MASK_CONTENT_UNITS ->
                         obj.maskContentUnitsAreUser = parseUnitsAreUser(value, attribute)
-                    SVGAttr.x -> obj.x = parseLength(value)
-                    SVGAttr.y -> obj.y = parseLength(value)
-                    SVGAttr.width -> obj.width = parseNonNegativeLength(value, "mask", attribute)
-                    SVGAttr.height -> obj.height = parseNonNegativeLength(value, "mask", attribute)
+                    SVGAttr.X -> obj.x = parseLength(value)
+                    SVGAttr.Y -> obj.y = parseLength(value)
+                    SVGAttr.WIDTH -> obj.width = parseNonNegativeLength(value, "mask", attribute)
+                    SVGAttr.HEIGHT -> obj.height = parseNonNegativeLength(value, "mask", attribute)
                     else -> {}
                 }
             }
@@ -903,7 +974,7 @@ internal class SVGParserImpl(
             if (obj !is SVGBase.View && value.isNotEmpty()) {
                 parseStyleAttribute(obj, attribute, value)
             }
-            if (attribute == SVGAttr.transform && obj is HasTransform) {
+            if (attribute == SVGAttr.TRANSFORM && obj is HasTransform) {
                 // Keep the original, untrimmed value for error messages.
                 obj.transform = parseTransformList(rawValue)
             }
@@ -937,15 +1008,19 @@ internal class SVGParserImpl(
     }
 
     /** Parse the attributes that a <switch> element looks at. */
-    private fun parseConditionalAttribute(obj: SvgElement, attribute: SVGAttr, value: String) {
+    private fun parseConditionalAttribute(
+        obj: SvgElement,
+        @SVGAttr attribute: Int,
+        value: String,
+    ) {
         when (attribute) {
-            SVGAttr.requiredFeatures -> obj.requiredFeatures = parseRequiredFeatures(value)
-            SVGAttr.requiredExtensions -> obj.requiredExtensions = value
-            SVGAttr.systemLanguage if obj !is SvgConditionalContainer ->
+            SVGAttr.REQUIRED_FEATURES -> obj.requiredFeatures = parseRequiredFeatures(value)
+            SVGAttr.REQUIRED_EXTENSIONS -> obj.requiredExtensions = value
+            SVGAttr.SYSTEM_LANGUAGE if obj !is SvgConditionalContainer ->
                 obj.systemLanguage = parseSystemLanguage(value)
-            SVGAttr.requiredFormats ->
+            SVGAttr.REQUIRED_FORMATS ->
                 obj.requiredFormats = TextScanner(value).remainingTokens().toSet()
-            SVGAttr.requiredFonts -> obj.requiredFonts = parseFontFamily(value).orEmpty().toSet()
+            SVGAttr.REQUIRED_FONTS -> obj.requiredFonts = parseFontFamily(value).orEmpty().toSet()
             else -> {}
         }
     }
@@ -953,8 +1028,8 @@ internal class SVGParserImpl(
     private fun parseAttributesViewBox(obj: SvgViewBoxContainer, attributes: Attributes) =
         attributes.forEachAttribute { attribute, value, _ ->
             when (attribute) {
-                SVGAttr.viewBox -> obj.viewBox = parseViewBox(value)
-                SVGAttr.preserveAspectRatio ->
+                SVGAttr.VIEW_BOX -> obj.viewBox = parseViewBox(value)
+                SVGAttr.PRESERVE_ASPECT_RATIO ->
                     obj.preserveAspectRatio = PreserveAspectRatio.of(value)
                 else -> {}
             }
@@ -974,8 +1049,8 @@ internal class SVGParserImpl(
         var media = "all"
         attributes.forEachAttribute { attribute, value, _ ->
             when (attribute) {
-                SVGAttr.type -> isTextCSS = value == CSSParser.CSS_MIME_TYPE
-                SVGAttr.media -> media = value
+                SVGAttr.TYPE -> isTextCSS = value == CSSParser.CSS_MIME_TYPE
+                SVGAttr.MEDIA -> media = value
                 else -> {}
             }
         }
@@ -988,7 +1063,7 @@ internal class SVGParserImpl(
     }
 
     private fun parseCSSStyleSheet(sheet: String) {
-        val parser = CSSParser(CSSParser.Source.Document, externalFileResolver)
+        val parser = CSSParser(CSSParser.Source.DOCUMENT, externalFileResolver)
         svgDocument.cssRules.addAll(parser.parse(sheet))
     }
 

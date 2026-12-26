@@ -15,6 +15,7 @@
 */
 package io.github.loshine.mrsvg.internal.androidsvg.utils
 
+import androidx.annotation.StringDef
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.CSSClipRect
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Colour
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.CurrentColor
@@ -34,14 +35,14 @@ internal class Style : Cloneable {
     var specifiedFlags: Long = 0
 
     var fill: SvgPaint = Colour.BLACK
-    var fillRule: FillRule? = FillRule.NonZero
+    @field:FillRule var fillRule: String? = FillRule.NON_ZERO
     var fillOpacity: Float? = DEFAULT_OPACITY
 
     var stroke: SvgPaint? = null
     var strokeOpacity: Float? = DEFAULT_OPACITY
     var strokeWidth: Length = DEFAULT_STROKE_WIDTH
-    var strokeLineCap: LineCap? = LineCap.Butt
-    var strokeLineJoin: LineJoin? = LineJoin.Miter
+    @field:LineCap var strokeLineCap: String? = LineCap.BUTT
+    @field:LineJoin var strokeLineJoin: String? = LineJoin.MITER
     var strokeMiterLimit: Float = 4f
     var strokeDashArray: List<Length>? = null
     var strokeDashOffset: Length = Length.ZERO
@@ -55,12 +56,12 @@ internal class Style : Cloneable {
     var fontFamily: List<String>? = null
     var fontSize: Length? = DEFAULT_FONT_SIZE
     var fontWeight: Float? = FONT_WEIGHT_NORMAL
-    var fontStyle: FontStyle? = FontStyle.normal
+    @field:FontStyle var fontStyle: String? = FontStyle.NORMAL
     var fontWidth: Float? = FONT_WIDTH_NORMAL
-    var textDecoration: TextDecoration? = TextDecoration.None
-    var direction: TextDirection? = TextDirection.LTR
+    @field:TextDecoration var textDecoration: String? = TextDecoration.NONE
+    @field:TextDirection var direction: String? = TextDirection.LTR
 
-    var textAnchor: TextAnchor? = TextAnchor.Start
+    @field:TextAnchor var textAnchor: String? = TextAnchor.START
 
     /**
      * true if overflow visible. Overflow is visible for root, but not for other elements (see
@@ -81,12 +82,12 @@ internal class Style : Cloneable {
     var stopOpacity: Float? = DEFAULT_OPACITY
 
     var clipPath: String? = null
-    var clipRule: FillRule? = FillRule.NonZero
+    @field:FillRule var clipRule: String? = FillRule.NON_ZERO
 
     var mask: String? = null
 
     var filter: String? = null
-    var colorInterpolationFilters: ColorInterpolation? = ColorInterpolation.linearRGB
+    @field:ColorInterpolation var colorInterpolationFilters: String? = ColorInterpolation.LINEAR_RGB
     var floodColor: SolidPaint = Colour.BLACK
     var floodOpacity: Float? = DEFAULT_OPACITY
     var lightingColor: SolidPaint = WHITE
@@ -97,14 +98,14 @@ internal class Style : Cloneable {
     var viewportFill: SolidPaint? = null
     var viewportFillOpacity: Float? = DEFAULT_OPACITY
 
-    var vectorEffect: VectorEffect? = VectorEffect.None
+    @field:VectorEffect var vectorEffect: String? = VectorEffect.NONE
 
-    var imageRendering: RenderQuality? = RenderQuality.auto
+    @field:RenderQuality var imageRendering: String? = RenderQuality.AUTO
 
-    var isolation: Isolation? = Isolation.auto
-    var mixBlendMode: CSSBlendMode = CSSBlendMode.normal
+    @field:Isolation var isolation: String? = Isolation.AUTO
+    @field:CSSBlendMode var mixBlendMode: String = CSSBlendMode.NORMAL
 
-    var fontKerning: FontKerning? = FontKerning.auto
+    @field:FontKerning var fontKerning: String? = FontKerning.AUTO
     var fontVariantLigatures: CSSFontFeatureSettings? = CSSFontFeatureSettings.LIGATURES_NORMAL
     var fontVariantPosition: CSSFontFeatureSettings? = CSSFontFeatureSettings.POSITION_ALL_OFF
     var fontVariantCaps: CSSFontFeatureSettings? = CSSFontFeatureSettings.CAPS_ALL_OFF
@@ -117,100 +118,226 @@ internal class Style : Cloneable {
     var letterSpacing: Length? = Length.ZERO
     var wordSpacing: Length? = Length.ZERO
 
-    enum class FillRule {
-        NonZero,
-        EvenOdd,
-    }
-
-    enum class LineCap {
-        Butt,
-        Round,
-        Square,
-    }
-
-    enum class LineJoin {
-        Miter,
-        Round,
-        Bevel,
-    }
-
-    enum class FontStyle {
-        normal,
-        italic,
-        oblique,
-    }
-
-    enum class TextAnchor {
-        Start,
-        Middle,
-        End,
-    }
-
-    enum class TextDecoration {
-        None,
-        Underline,
-        Overline,
-        LineThrough,
-        Blink,
-    }
-
-    enum class TextDirection {
-        LTR,
-        RTL,
-    }
-
-    enum class VectorEffect {
-        None,
-        NonScalingStroke,
-    }
-
-    enum class RenderQuality {
-        auto,
-        optimizeQuality,
-        optimizeSpeed,
-    }
-
-    enum class Isolation {
-        auto,
-        isolate,
-    }
-
-    enum class ColorInterpolation {
-        sRGB,
-        linearRGB,
-    }
-
-    enum class CSSBlendMode {
-        normal,
-        multiply,
-        screen,
-        overlay,
-        darken,
-        lighten,
-        color_dodge,
-        color_burn,
-        hard_light,
-        soft_light,
-        difference,
-        exclusion,
-        hue,
-        saturation,
-        color,
-        luminosity,
-        UNSUPPORTED;
-
+    @StringDef(FillRule.NON_ZERO, FillRule.EVEN_ODD)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class FillRule {
         companion object {
-            private val byKeyword =
-                (entries - UNSUPPORTED).associateBy { it.name.replace('_', '-') }
-
-            fun fromString(value: String): CSSBlendMode = byKeyword[value] ?: UNSUPPORTED
+            const val NON_ZERO = "nonzero"
+            const val EVEN_ODD = "evenodd"
         }
     }
 
-    enum class FontKerning {
-        auto,
-        normal,
-        none,
+    @StringDef(LineCap.BUTT, LineCap.ROUND, LineCap.SQUARE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class LineCap {
+        companion object {
+            const val BUTT = "butt"
+            const val ROUND = "round"
+            const val SQUARE = "square"
+        }
+    }
+
+    @StringDef(LineJoin.MITER, LineJoin.ROUND, LineJoin.BEVEL)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class LineJoin {
+        companion object {
+            const val MITER = "miter"
+            const val ROUND = "round"
+            const val BEVEL = "bevel"
+        }
+    }
+
+    @StringDef(FontStyle.NORMAL, FontStyle.ITALIC, FontStyle.OBLIQUE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class FontStyle {
+        companion object {
+            const val NORMAL = "normal"
+            const val ITALIC = "italic"
+            const val OBLIQUE = "oblique"
+
+            @FontStyle
+            fun fromString(value: String): String? =
+                when (value) {
+                    NORMAL,
+                    ITALIC,
+                    OBLIQUE -> value
+                    else -> null
+                }
+        }
+    }
+
+    @StringDef(TextAnchor.START, TextAnchor.MIDDLE, TextAnchor.END)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class TextAnchor {
+        companion object {
+            const val START = "start"
+            const val MIDDLE = "middle"
+            const val END = "end"
+        }
+    }
+
+    @StringDef(
+        TextDecoration.NONE,
+        TextDecoration.UNDERLINE,
+        TextDecoration.OVERLINE,
+        TextDecoration.LINE_THROUGH,
+        TextDecoration.BLINK,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class TextDecoration {
+        companion object {
+            const val NONE = "none"
+            const val UNDERLINE = "underline"
+            const val OVERLINE = "overline"
+            const val LINE_THROUGH = "line-through"
+            const val BLINK = "blink"
+        }
+    }
+
+    @StringDef(TextDirection.LTR, TextDirection.RTL)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class TextDirection {
+        companion object {
+            const val LTR = "ltr"
+            const val RTL = "rtl"
+        }
+    }
+
+    @StringDef(VectorEffect.NONE, VectorEffect.NON_SCALING_STROKE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class VectorEffect {
+        companion object {
+            const val NONE = "none"
+            const val NON_SCALING_STROKE = "non-scaling-stroke"
+        }
+    }
+
+    @StringDef(RenderQuality.AUTO, RenderQuality.OPTIMIZE_QUALITY, RenderQuality.OPTIMIZE_SPEED)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class RenderQuality {
+        companion object {
+            const val AUTO = "auto"
+            const val OPTIMIZE_QUALITY = "optimizeQuality"
+            const val OPTIMIZE_SPEED = "optimizeSpeed"
+
+            @RenderQuality
+            fun fromString(value: String): String? =
+                when (value) {
+                    AUTO,
+                    OPTIMIZE_QUALITY,
+                    OPTIMIZE_SPEED -> value
+                    else -> null
+                }
+        }
+    }
+
+    @StringDef(Isolation.AUTO, Isolation.ISOLATE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Isolation {
+        companion object {
+            const val AUTO = "auto"
+            const val ISOLATE = "isolate"
+
+            @Isolation
+            fun fromString(value: String): String? =
+                when (value) {
+                    AUTO,
+                    ISOLATE -> value
+                    else -> null
+                }
+        }
+    }
+
+    @StringDef(ColorInterpolation.S_RGB, ColorInterpolation.LINEAR_RGB)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class ColorInterpolation {
+        companion object {
+            const val S_RGB = "sRGB"
+            const val LINEAR_RGB = "linearRGB"
+        }
+    }
+
+    @StringDef(
+        CSSBlendMode.NORMAL,
+        CSSBlendMode.MULTIPLY,
+        CSSBlendMode.SCREEN,
+        CSSBlendMode.OVERLAY,
+        CSSBlendMode.DARKEN,
+        CSSBlendMode.LIGHTEN,
+        CSSBlendMode.COLOR_DODGE,
+        CSSBlendMode.COLOR_BURN,
+        CSSBlendMode.HARD_LIGHT,
+        CSSBlendMode.SOFT_LIGHT,
+        CSSBlendMode.DIFFERENCE,
+        CSSBlendMode.EXCLUSION,
+        CSSBlendMode.HUE,
+        CSSBlendMode.SATURATION,
+        CSSBlendMode.COLOR,
+        CSSBlendMode.LUMINOSITY,
+        CSSBlendMode.UNSUPPORTED,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class CSSBlendMode {
+        companion object {
+            const val NORMAL = "normal"
+            const val MULTIPLY = "multiply"
+            const val SCREEN = "screen"
+            const val OVERLAY = "overlay"
+            const val DARKEN = "darken"
+            const val LIGHTEN = "lighten"
+            const val COLOR_DODGE = "color-dodge"
+            const val COLOR_BURN = "color-burn"
+            const val HARD_LIGHT = "hard-light"
+            const val SOFT_LIGHT = "soft-light"
+            const val DIFFERENCE = "difference"
+            const val EXCLUSION = "exclusion"
+            const val HUE = "hue"
+            const val SATURATION = "saturation"
+            const val COLOR = "color"
+            const val LUMINOSITY = "luminosity"
+            const val UNSUPPORTED = "UNSUPPORTED"
+
+            @CSSBlendMode
+            fun fromString(value: String): String =
+                when (value) {
+                    NORMAL,
+                    MULTIPLY,
+                    SCREEN,
+                    OVERLAY,
+                    DARKEN,
+                    LIGHTEN,
+                    COLOR_DODGE,
+                    COLOR_BURN,
+                    HARD_LIGHT,
+                    SOFT_LIGHT,
+                    DIFFERENCE,
+                    EXCLUSION,
+                    HUE,
+                    SATURATION,
+                    COLOR,
+                    LUMINOSITY -> value
+                    else -> UNSUPPORTED
+                }
+        }
+    }
+
+    @StringDef(FontKerning.AUTO, FontKerning.NORMAL, FontKerning.NONE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class FontKerning {
+        companion object {
+            const val AUTO = "auto"
+            const val NORMAL = "normal"
+            const val NONE = "none"
+
+            @FontKerning
+            fun fromString(value: String): String? =
+                when (value) {
+                    AUTO,
+                    NORMAL,
+                    NONE -> value
+                    else -> null
+                }
+        }
     }
 
     fun isSpecified(flag: Long): Boolean = (specifiedFlags and flag) != 0L
@@ -236,9 +363,9 @@ internal class Style : Cloneable {
         solidOpacity = DEFAULT_OPACITY
         viewportFill = null
         viewportFillOpacity = DEFAULT_OPACITY
-        vectorEffect = VectorEffect.None
-        isolation = Isolation.auto
-        mixBlendMode = CSSBlendMode.normal
+        vectorEffect = VectorEffect.NONE
+        isolation = Isolation.AUTO
+        mixBlendMode = CSSBlendMode.NORMAL
     }
 
     public override fun clone(): Style = super.clone() as Style
@@ -365,7 +492,7 @@ internal class Style : Cloneable {
         // Keep this boxed so nullable opacity fields can share it on creation and reset.
         private val DEFAULT_OPACITY: Float? = 1f
         private val DEFAULT_STROKE_WIDTH = Length(1f)
-        private val DEFAULT_FONT_SIZE = Length(12f, SVGBase.Unit.pt)
+        private val DEFAULT_FONT_SIZE = Length(12f, SVGBase.Unit.PT)
         private val WHITE = Colour(0xffffffff.toInt())
 
         /** Returns a style that specifies the initial value of nearly all properties. */

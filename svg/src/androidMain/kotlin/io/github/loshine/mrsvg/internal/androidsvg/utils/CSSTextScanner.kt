@@ -245,42 +245,42 @@ internal class CSSTextScanner(input: String) :
 
         val pseudo =
             when (PseudoClassIdents.fromString(name)) {
-                PseudoClassIdents.first_child ->
+                PseudoClassIdents.FIRST_CHILD ->
                     PseudoClass.AnPlusB(0, 1, isFromStart = true, isOfType = false, null)
-                PseudoClassIdents.last_child ->
+                PseudoClassIdents.LAST_CHILD ->
                     PseudoClass.AnPlusB(0, 1, isFromStart = false, isOfType = false, null)
-                PseudoClassIdents.only_child -> PseudoClass.OnlyChild(isOfType = false, null)
-                PseudoClassIdents.first_of_type ->
+                PseudoClassIdents.ONLY_CHILD -> PseudoClass.OnlyChild(isOfType = false, null)
+                PseudoClassIdents.FIRST_OF_TYPE ->
                     PseudoClass.AnPlusB(0, 1, isFromStart = true, isOfType = true, tag)
-                PseudoClassIdents.last_of_type ->
+                PseudoClassIdents.LAST_OF_TYPE ->
                     PseudoClass.AnPlusB(0, 1, isFromStart = false, isOfType = true, tag)
-                PseudoClassIdents.only_of_type -> PseudoClass.OnlyChild(isOfType = true, tag)
-                PseudoClassIdents.root -> PseudoClass.Root
-                PseudoClassIdents.empty -> PseudoClass.Empty
-                PseudoClassIdents.nth_child -> nthChild(isFromStart = true, isOfType = false)
-                PseudoClassIdents.nth_last_child -> nthChild(isFromStart = false, isOfType = false)
-                PseudoClassIdents.nth_of_type -> nthChild(isFromStart = true, isOfType = true)
-                PseudoClassIdents.nth_last_of_type -> nthChild(isFromStart = false, isOfType = true)
-                PseudoClassIdents.not -> {
+                PseudoClassIdents.ONLY_OF_TYPE -> PseudoClass.OnlyChild(isOfType = true, tag)
+                PseudoClassIdents.ROOT -> PseudoClass.Root
+                PseudoClassIdents.EMPTY -> PseudoClass.Empty
+                PseudoClassIdents.NTH_CHILD -> nthChild(isFromStart = true, isOfType = false)
+                PseudoClassIdents.NTH_LAST_CHILD -> nthChild(isFromStart = false, isOfType = false)
+                PseudoClassIdents.NTH_OF_TYPE -> nthChild(isFromStart = true, isOfType = true)
+                PseudoClassIdents.NTH_LAST_OF_TYPE -> nthChild(isFromStart = false, isOfType = true)
+                PseudoClassIdents.NOT -> {
                     val not = PseudoClass.Not(nextPseudoNotParam() ?: throw missingParameter())
                     selector.specificity = not.specificity
                     return not
                 }
-                PseudoClassIdents.target -> PseudoClass.Target
-                PseudoClassIdents.lang -> {
+                PseudoClassIdents.TARGET -> PseudoClass.Target
+                PseudoClassIdents.LANG -> {
                     skipIdentListParam()
                     PseudoClass.NotSupported
                 }
-                PseudoClassIdents.link,
-                PseudoClassIdents.visited,
-                PseudoClassIdents.hover,
-                PseudoClassIdents.active,
-                PseudoClassIdents.focus,
-                PseudoClassIdents.enabled,
-                PseudoClassIdents.disabled,
-                PseudoClassIdents.checked,
-                PseudoClassIdents.indeterminate -> PseudoClass.NotSupported
-                null -> throw CSSParseException("Unsupported pseudo class: $name")
+                PseudoClassIdents.LINK,
+                PseudoClassIdents.VISITED,
+                PseudoClassIdents.HOVER,
+                PseudoClassIdents.ACTIVE,
+                PseudoClassIdents.FOCUS,
+                PseudoClassIdents.ENABLED,
+                PseudoClassIdents.DISABLED,
+                PseudoClassIdents.CHECKED,
+                PseudoClassIdents.INDETERMINATE -> PseudoClass.NotSupported
+                else -> throw CSSParseException("Unsupported pseudo class: $name")
             }
         selector.addedAttributeOrPseudo()
         return pseudo

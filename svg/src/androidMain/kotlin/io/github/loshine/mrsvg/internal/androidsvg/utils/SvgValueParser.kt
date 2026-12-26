@@ -204,28 +204,34 @@ internal fun parseLength(value: String): Length {
     if (value.isEmpty()) throw SVGParseException("Invalid length value (empty string)")
 
     val end: Int
-    val unit: LengthUnit
+    @LengthUnit val unit: Int
     val last = value.last()
     if (last == '%') {
         end = value.length - 1
-        unit = LengthUnit.percent
+        unit = LengthUnit.PERCENT
     } else if (value.length > 2 && last.isLetter() && value[value.lastIndex - 1].isLetter()) {
         end = value.length - 2
         val name = value.substring(end).lowercase()
         unit =
-            LengthUnit.entries.find { it.name == name }
+            LengthUnit.fromString(name)
                 ?: throw SVGParseException("Invalid length unit specifier: $value")
     } else {
         end = value.length
-        unit = LengthUnit.px
+        unit = LengthUnit.PX
     }
     return Length(parseFloat(value, end), unit)
 }
 
-internal fun parseNonNegativeLength(value: String, tag: String, attribute: SVGAttr): Length {
+internal fun parseNonNegativeLength(
+    value: String,
+    tag: String,
+    @SVGAttr attribute: Int,
+): Length {
     val length = parseLength(value)
     if (length.isNegative) {
-        throw SVGParseException("Invalid <$tag> element. $attribute cannot be negative")
+        throw SVGParseException(
+            "Invalid <$tag> element. ${SVGAttr.nameOf(attribute)} cannot be negative",
+        )
     }
     return length
 }
@@ -272,13 +278,13 @@ internal fun parseOpacity(value: String): Float? =
 /** Parse one of the attributes that select a coordinate system. */
 internal fun parseUnitsAreUser(
     value: String,
-    attribute: SVGAttr,
+    @SVGAttr attribute: Int,
     otherUnits: String = "objectBoundingBox",
 ): Boolean =
     when (value) {
         "userSpaceOnUse" -> true
         otherUnits -> false
-        else -> throw SVGParseException("Invalid value for attribute $attribute")
+        else -> throw SVGParseException("Invalid value for attribute ${SVGAttr.nameOf(attribute)}")
     }
 
 /** Parse a viewBox attribute. */

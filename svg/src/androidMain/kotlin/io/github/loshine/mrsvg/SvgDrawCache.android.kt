@@ -2,6 +2,7 @@ package io.github.loshine.mrsvg
 
 import android.graphics.Canvas as NativeCanvas
 import android.graphics.Picture
+import androidx.annotation.IntDef
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -73,13 +74,17 @@ internal class SvgDrawCache(
     private val maxEdge: Int,
     private val maxPixels: Long,
 ) {
-    private enum class Content {
-        Blank,
-        Exact,
-        Capped,
+    @IntDef(Content.BLANK, Content.EXACT, Content.CAPPED)
+    @Retention(AnnotationRetention.SOURCE)
+    private annotation class Content {
+        companion object {
+            const val BLANK = 0
+            const val EXACT = 1
+            const val CAPPED = 2
+        }
     }
 
-    private var content = Content.Blank
+    @field:Content private var content: Int = Content.BLANK
     private var previousDrawSize = Size.Unspecified
     internal var cachedImage: ImageBitmap? = null
         private set
@@ -107,7 +112,7 @@ internal class SvgDrawCache(
             // A failed render stays blank until the viewport changes.
             previousDrawSize = logicalSize
         }
-        if (content != Content.Blank) drawInto(target, logicalSize, alpha, colorFilter)
+        if (content != Content.BLANK) drawInto(target, logicalSize, alpha, colorFilter)
     }
 
     private fun rasterize(target: DrawScope, logicalSize: Size) {
@@ -141,24 +146,25 @@ internal class SvgDrawCache(
         targetImage.prepareToDraw()
     }
 
+    @Content
     private fun render(
         canvas: NativeCanvas,
         logicalSize: Size,
         dstSize: IntSize,
         bitmapSize: IntSize,
-    ): Content {
+    ): Int {
         val saveCount = canvas.save()
         return try {
             if (bitmapSize == dstSize) {
                 renderDocument(canvas, logicalSize)
-                Content.Exact
+                Content.EXACT
             } else {
                 renderCapped(canvas, logicalSize, dstSize, bitmapSize)
-                Content.Capped
+                Content.CAPPED
             }
         } catch (e: RuntimeException) {
             logSvgError("Failed to render SVG document", e)
-            Content.Blank
+            Content.BLANK
         } finally {
             canvas.restoreToCount(saveCount)
         }
@@ -203,7 +209,7 @@ internal class SvgDrawCache(
             right = logicalSize.width,
             bottom = logicalSize.height,
         ) {
-            if (content == Content.Capped) {
+            if (content == Content.CAPPED) {
                 scale(
                     scaleX = logicalSize.width / cachedSize.width.toFloat(),
                     scaleY = logicalSize.height / cachedSize.height.toFloat(),

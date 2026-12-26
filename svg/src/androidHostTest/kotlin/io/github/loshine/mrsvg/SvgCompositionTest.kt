@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composition
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -59,6 +60,27 @@ internal fun testDrawable(module: String, name: String = "icon"): DrawableResour
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgCompositionTest {
+
+    @Test
+    fun unrelatedRecompositionKeepsTheLoadedPainter() {
+        val resource = testDrawable("test_module_a")
+        var refresh by mutableStateOf(false)
+        val loaded = AtomicReference<Painter?>()
+        val recomposed = AtomicReference<Painter?>()
+        withTestComposition(
+            isInspectionMode = false,
+            content = {
+                val destination = if (refresh) recomposed else loaded
+                val painter = rememberSvgPainter(resource)
+                SideEffect { destination.set(painter) }
+            },
+        ) {
+            val first = awaitPainterWithIntrinsicSize(Size(20f, 20f)) { loaded.get() }
+            refresh = true
+            val second = awaitPainterWithIntrinsicSize(Size(20f, 20f)) { recomposed.get() }
+            assertSame(first, second)
+        }
+    }
 
     @Test
     fun switchingCrossModuleResourcesWithIdenticalIdLoadsRealResourcesInRuntimeMode() {

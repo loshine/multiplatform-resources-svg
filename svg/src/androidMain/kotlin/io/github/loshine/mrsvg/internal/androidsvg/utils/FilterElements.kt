@@ -154,7 +154,7 @@ internal object FilterElements {
         val subregionPixels: Rect,
         val style: Style,
     ) {
-        val linearRGB = style.colorInterpolationFilters == ColorInterpolation.linearRGB
+        val linearRGB = style.colorInterpolationFilters == ColorInterpolation.LINEAR_RGB
     }
 
     // ==============================================================================
@@ -552,7 +552,7 @@ internal object FilterElements {
         }
     }
 
-    class LightSource(tag: String, val type: LightType) : FilterElement(tag) {
+    class LightSource(tag: String, @LightType val type: Int) : FilterElement(tag) {
         // Distant lights
         private var azimuth = 0f
         private var elevation = 0f

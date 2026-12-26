@@ -279,7 +279,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         if (renderOptions.hasCss) {
             val rules =
                 renderOptions.css?.let {
-                    CSSParser(CSSParser.Source.RenderOptions, externalFileResolver).parse(it)
+                    CSSParser(CSSParser.Source.RENDER_OPTIONS, externalFileResolver).parse(it)
                 } ?: renderOptions.cssRuleset
             rules?.let(document.cssRules::addAll)
         }
@@ -303,7 +303,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         canvas.restore()
 
         if (renderOptions.hasCss) {
-            document.cssRules.removeFromSource(CSSParser.Source.RenderOptions)
+            document.cssRules.removeFromSource(CSSParser.Source.RENDER_OPTIONS)
         }
     }
 
@@ -447,7 +447,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
     private fun doStroke(path: Path) {
         // TODO handle degenerate subpaths properly
-        if (state.style.vectorEffect != VectorEffect.NonScalingStroke) {
+        if (state.style.vectorEffect != VectorEffect.NON_SCALING_STROKE) {
             canvas.drawPath(path, state.strokePaint)
             return
         }
@@ -620,9 +620,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         savePaint.alpha = clamp255(state.style.opacity.orFail() * opacityAdjustment)
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                state.style.mixBlendMode != CSSBlendMode.normal
+                state.style.mixBlendMode != CSSBlendMode.NORMAL
         ) {
-            savePaint.blendMode = state.style.mixBlendMode.toBlendMode()
+            savePaint.blendMode = toBlendMode(state.style.mixBlendMode)
         }
         canvasSaveLayer(savePaint)
 
@@ -695,31 +695,30 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         val style = state.style
         return style.opacity.orFail() < 1.0f ||
             style.mask != null ||
-            style.isolation == Isolation.isolate ||
+            style.isolation == Isolation.ISOLATE ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                style.mixBlendMode != CSSBlendMode.normal)
+                style.mixBlendMode != CSSBlendMode.NORMAL)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun CSSBlendMode.toBlendMode(): BlendMode? =
-        when (this) {
-            CSSBlendMode.multiply -> BlendMode.MULTIPLY
-            CSSBlendMode.screen -> BlendMode.SCREEN
-            CSSBlendMode.overlay -> BlendMode.OVERLAY
-            CSSBlendMode.darken -> BlendMode.DARKEN
-            CSSBlendMode.lighten -> BlendMode.LIGHTEN
-            CSSBlendMode.color_dodge -> BlendMode.COLOR_DODGE
-            CSSBlendMode.color_burn -> BlendMode.COLOR_BURN
-            CSSBlendMode.hard_light -> BlendMode.HARD_LIGHT
-            CSSBlendMode.soft_light -> BlendMode.SOFT_LIGHT
-            CSSBlendMode.difference -> BlendMode.DIFFERENCE
-            CSSBlendMode.exclusion -> BlendMode.EXCLUSION
-            CSSBlendMode.hue -> BlendMode.HUE
-            CSSBlendMode.saturation -> BlendMode.SATURATION
-            CSSBlendMode.color -> BlendMode.COLOR
-            CSSBlendMode.luminosity -> BlendMode.LUMINOSITY
-            CSSBlendMode.normal,
-            CSSBlendMode.UNSUPPORTED -> null
+    private fun toBlendMode(@CSSBlendMode mode: String): BlendMode? =
+        when (mode) {
+            CSSBlendMode.MULTIPLY -> BlendMode.MULTIPLY
+            CSSBlendMode.SCREEN -> BlendMode.SCREEN
+            CSSBlendMode.OVERLAY -> BlendMode.OVERLAY
+            CSSBlendMode.DARKEN -> BlendMode.DARKEN
+            CSSBlendMode.LIGHTEN -> BlendMode.LIGHTEN
+            CSSBlendMode.COLOR_DODGE -> BlendMode.COLOR_DODGE
+            CSSBlendMode.COLOR_BURN -> BlendMode.COLOR_BURN
+            CSSBlendMode.HARD_LIGHT -> BlendMode.HARD_LIGHT
+            CSSBlendMode.SOFT_LIGHT -> BlendMode.SOFT_LIGHT
+            CSSBlendMode.DIFFERENCE -> BlendMode.DIFFERENCE
+            CSSBlendMode.EXCLUSION -> BlendMode.EXCLUSION
+            CSSBlendMode.HUE -> BlendMode.HUE
+            CSSBlendMode.SATURATION -> BlendMode.SATURATION
+            CSSBlendMode.COLOR -> BlendMode.COLOR
+            CSSBlendMode.LUMINOSITY -> BlendMode.LUMINOSITY
+            else -> null
         }
 
     // ==============================================================================
@@ -1209,8 +1208,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         }
     }
 
-    private fun fillType(rule: FillRule?): Path.FillType =
-        if (rule == FillRule.EvenOdd) Path.FillType.EVEN_ODD else Path.FillType.WINDING
+    private fun fillType(@FillRule rule: String?): Path.FillType =
+        if (rule == FillRule.EVEN_ODD) Path.FillType.EVEN_ODD else Path.FillType.WINDING
 
     private fun calculatePathBounds(path: Path): Box = exactBounds(path).toBox()
 
@@ -1242,7 +1241,10 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
     private data class TextPosition(val x: Float, val y: Float)
 
     /** Returns the position of the first character. */
-    private fun makeTextPositionAndBoundingBox(obj: Text, anchor: TextAnchor?): TextPosition {
+    private fun makeTextPositionAndBoundingBox(
+        obj: Text,
+        @TextAnchor anchor: String?,
+    ): TextPosition {
         // Get the first coordinate pair from the lists in the x and y properties.
         val x = alignText(obj, obj.x.firstX() ?: 0f, anchor)
         val y = obj.y.firstY() ?: 0f
@@ -1263,12 +1265,11 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         this?.firstOrNull()?.floatValueY(this@SVGAndroidRenderer)
 
     /** Returns the start position of a text. */
-    private fun alignText(obj: TextContainer, x: Float, anchor: TextAnchor?): Float =
+    private fun alignText(obj: TextContainer, x: Float, @TextAnchor anchor: String?): Float =
         when (anchor) {
-            TextAnchor.Start -> x
-            TextAnchor.Middle -> x - calculateTextWidth(obj) / 2
-            TextAnchor.End,
-            null -> x - calculateTextWidth(obj) // 'End' (right justify)
+            TextAnchor.START -> x
+            TextAnchor.MIDDLE -> x - calculateTextWidth(obj) / 2
+            else -> x - calculateTextWidth(obj) // 'End' (right justify)
         }
 
     private fun selectTypefaceAndFontStyling() {
@@ -1292,19 +1293,19 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
                 when (style.fontStyle) {
                     // If italic has been specified, enable the 'ital' axis in case this is a
                     // variable font and has one.
-                    FontStyle.italic ->
+                    FontStyle.ITALIC ->
                         settings.addSetting(
                             CSSFontVariationSettings.VARIATION_ITALIC,
                             CSSFontVariationSettings.VARIATION_ITALIC_VALUE_ON,
                         )
                     // If oblique has been specified, enable the 'slnt' axis in case this is a
                     // variable font and has one.
-                    FontStyle.oblique ->
+                    FontStyle.OBLIQUE ->
                         settings.addSetting(
                             CSSFontVariationSettings.VARIATION_SLANT,
                             CSSFontVariationSettings.VARIATION_OBLIQUE_VALUE_ON,
                         )
-                    FontStyle.normal,
+                    FontStyle.NORMAL,
                     null -> {}
                 }
             }
@@ -1323,7 +1324,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
     /** Returns the first available font of the font family, or the default font. */
     private fun findFont(style: Style, fontWeight: Float): Typeface {
-        val isItalic = style.fontStyle == FontStyle.italic
+        val isItalic = style.fontStyle == FontStyle.ITALIC
         val typefaceStyle =
             when {
                 fontWeight >= Style.FONT_WEIGHT_BOLD ->
@@ -1370,14 +1371,15 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         )
     }
 
-    private val anchorPosition: TextAnchor?
+    @get:TextAnchor
+    private val anchorPosition: String?
         get() {
             val anchor = state.style.textAnchor
             return when {
-                state.style.direction == TextDirection.LTR || anchor == TextAnchor.Middle -> anchor
+                state.style.direction == TextDirection.LTR || anchor == TextAnchor.MIDDLE -> anchor
                 // Handle RTL case where Start and End are reversed
-                anchor == TextAnchor.Start -> TextAnchor.End
-                else -> TextAnchor.Start
+                anchor == TextAnchor.START -> TextAnchor.END
+                else -> TextAnchor.START
             }
         }
 
@@ -1671,7 +1673,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
             val positioning = obj.preserveAspectRatio ?: DEFAULT_ASPECT_RATIO
             canvas.concat(calculateViewBoxTransform(viewPort, naturalSize(image), positioning))
 
-            val isSmooth = state.style.imageRendering != RenderQuality.optimizeSpeed
+            val isSmooth = state.style.imageRendering != RenderQuality.OPTIMIZE_SPEED
             canvas.drawBitmap(image, 0f, 0f, Paint(if (isSmooth) Paint.FILTER_BITMAP_FLAG else 0))
 
             canvas.restore()
@@ -1737,7 +1739,7 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         positioning: PreserveAspectRatio,
     ): Matrix {
         val m = Matrix()
-        val alignment = positioning.alignment ?: return m
+        if (positioning.alignment == null) return m
 
         val xScale = viewPort.width / viewBox.width
         val yScale = viewPort.height / viewBox.height
@@ -1759,14 +1761,14 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
         m.preScale(scale, scale)
         m.preTranslate(
-            -viewBox.minX - spaceBefore(viewBox.width - imageW, alignment.x),
-            -viewBox.minY - spaceBefore(viewBox.height - imageH, alignment.y),
+            -viewBox.minX - spaceBefore(viewBox.width - imageW, positioning.x),
+            -viewBox.minY - spaceBefore(viewBox.height - imageH, positioning.y),
         )
         return m
     }
 
     private fun PreserveAspectRatio.chooseScale(xScale: Float, yScale: Float): Float =
-        if (scale == PreserveAspectRatio.Scale.slice) max(xScale, yScale) else min(xScale, yScale)
+        if (scale == PreserveAspectRatio.Scale.SLICE) max(xScale, yScale) else min(xScale, yScale)
 
     /** Returns the part of the unused space that precedes the content. */
     private fun spaceBefore(unusedSpace: Float, alignment: Float): Float =
@@ -1847,9 +1849,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         if (style.isSpecified(Style.SPECIFIED_STROKE_LINECAP)) {
             current.strokeLineCap = style.strokeLineCap
             when (style.strokeLineCap) {
-                LineCap.Butt -> strokePaint.strokeCap = Paint.Cap.BUTT
-                LineCap.Round -> strokePaint.strokeCap = Paint.Cap.ROUND
-                LineCap.Square -> strokePaint.strokeCap = Paint.Cap.SQUARE
+                LineCap.BUTT -> strokePaint.strokeCap = Paint.Cap.BUTT
+                LineCap.ROUND -> strokePaint.strokeCap = Paint.Cap.ROUND
+                LineCap.SQUARE -> strokePaint.strokeCap = Paint.Cap.SQUARE
                 null -> {}
             }
         }
@@ -1857,9 +1859,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         if (style.isSpecified(Style.SPECIFIED_STROKE_LINEJOIN)) {
             current.strokeLineJoin = style.strokeLineJoin
             when (style.strokeLineJoin) {
-                LineJoin.Miter -> strokePaint.strokeJoin = Paint.Join.MITER
-                LineJoin.Round -> strokePaint.strokeJoin = Paint.Join.ROUND
-                LineJoin.Bevel -> strokePaint.strokeJoin = Paint.Join.BEVEL
+                LineJoin.MITER -> strokePaint.strokeJoin = Paint.Join.MITER
+                LineJoin.ROUND -> strokePaint.strokeJoin = Paint.Join.ROUND
+                LineJoin.BEVEL -> strokePaint.strokeJoin = Paint.Join.BEVEL
                 null -> {}
             }
         }
@@ -1917,8 +1919,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         if (style.isSpecified(Style.SPECIFIED_TEXT_DECORATION)) {
             current.textDecoration = style.textDecoration
             for (paint in arrayOf(fillPaint, strokePaint)) {
-                paint.isStrikeThruText = style.textDecoration == TextDecoration.LineThrough
-                paint.isUnderlineText = style.textDecoration == TextDecoration.Underline
+                paint.isStrikeThruText = style.textDecoration == TextDecoration.LINE_THROUGH
+                paint.isUnderlineText = style.textDecoration == TextDecoration.UNDERLINE
             }
         }
 
@@ -2521,11 +2523,10 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
             // size and position of the clip rectangle.
             val imageW = viewBox.width * xScale
             val imageH = viewBox.height * yScale
-            val alignment = positioning.alignment ?: PreserveAspectRatio.Alignment.none
             clipOverflow(
                 Box(
-                    0f - spaceBefore(markerWidth - imageW, alignment.x),
-                    0f - spaceBefore(markerHeight - imageH, alignment.y),
+                    0f - spaceBefore(markerWidth - imageW, positioning.x),
+                    0f - spaceBefore(markerHeight - imageH, positioning.y),
                     markerWidth,
                     markerHeight,
                 ),
@@ -2733,10 +2734,9 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         // Convert spreadMethod->TileMode
         val tileMode =
             when (gradient.spreadMethod) {
-                GradientSpread.reflect -> Shader.TileMode.MIRROR
-                GradientSpread.repeat -> Shader.TileMode.REPEAT
-                GradientSpread.pad,
-                null -> Shader.TileMode.CLAMP
+                GradientSpread.REFLECT -> Shader.TileMode.MIRROR
+                GradientSpread.REPEAT -> Shader.TileMode.REPEAT
+                else -> Shader.TileMode.CLAMP
             }
 
         val shader = createShader(colours, positions, tileMode)
@@ -3342,15 +3342,15 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
         private val DEFAULT_ASPECT_RATIO = PreserveAspectRatio.LETTERBOX
 
-        private val FIFTY_PERCENT = Length(50f, SVGBase.Unit.percent)
+        private val FIFTY_PERCENT = Length(50f, SVGBase.Unit.PERCENT)
 
         /**
          * Limits the memory used by each filter. Larger areas are filtered at a reduced resolution.
          */
         private const val MAX_FILTER_PIXELS = 2048f * 1024f
 
-        private val FILTER_DEFAULT_OFFSET = Length(-10f, SVGBase.Unit.percent)
-        private val FILTER_DEFAULT_SIZE = Length(120f, SVGBase.Unit.percent)
+        private val FILTER_DEFAULT_OFFSET = Length(-10f, SVGBase.Unit.PERCENT)
+        private val FILTER_DEFAULT_SIZE = Length(120f, SVGBase.Unit.PERCENT)
 
         /**
          * SVG features this SVG implementation supports. Those that represent groups of other

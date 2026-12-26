@@ -44,15 +44,15 @@ private const val SYSTEM_FONTS = "|caption|icon|menu|message-box|small-caption|s
 
 private val fontSizeKeywords =
     mapOf(
-        "xx-small" to Length(0.694f, LengthUnit.pt),
-        "x-small" to Length(0.833f, LengthUnit.pt),
-        "small" to Length(10.0f, LengthUnit.pt),
-        "medium" to Length(12.0f, LengthUnit.pt),
-        "large" to Length(14.4f, LengthUnit.pt),
-        "x-large" to Length(17.3f, LengthUnit.pt),
-        "xx-large" to Length(20.7f, LengthUnit.pt),
-        "smaller" to Length(83.33f, LengthUnit.percent),
-        "larger" to Length(120f, LengthUnit.percent),
+        "xx-small" to Length(0.694f, LengthUnit.PT),
+        "x-small" to Length(0.833f, LengthUnit.PT),
+        "small" to Length(10.0f, LengthUnit.PT),
+        "medium" to Length(12.0f, LengthUnit.PT),
+        "large" to Length(14.4f, LengthUnit.PT),
+        "x-large" to Length(17.3f, LengthUnit.PT),
+        "xx-large" to Length(20.7f, LengthUnit.PT),
+        "smaller" to Length(83.33f, LengthUnit.PERCENT),
+        "larger" to Length(120f, LengthUnit.PERCENT),
     )
 
 private val fontWeightKeywords =
@@ -100,14 +100,14 @@ private val VALID_VISIBILITY_VALUES = setOf("visible", "hidden", "collapse")
 
 internal fun parseStyleAttribute(
     obj: SvgElementBase,
-    attribute: SVGAttr,
+    @SVGAttr attribute: Int,
     value: String,
 ) {
     when {
-        attribute == SVGAttr.style -> parseStyle(obj, value)
-        attribute == SVGAttr.`class` -> obj.classNames = CSSParser.parseClassAttribute(value)
+        attribute == SVGAttr.STYLE -> parseStyle(obj, value)
+        attribute == SVGAttr.CLASS -> obj.classNames = CSSParser.parseClassAttribute(value)
         // Solid paint servers read baseStyle directly, even when only an id was given.
-        obj !is SVGBase.SolidColor && attribute.isGeometryOrMetadata() -> return
+        obj !is SVGBase.SolidColor && isGeometryOrMetadata(attribute) -> return
         else -> {
             val style = obj.baseStyle ?: Style().also { obj.baseStyle = it }
             style.processStyleProperty(attribute, value, isFromAttribute = true)
@@ -116,34 +116,34 @@ internal fun parseStyleAttribute(
 }
 
 /** Skip attributes consumed by the element parser before allocating a presentation style. */
-private fun SVGAttr.isGeometryOrMetadata(): Boolean =
-    when (this) {
-        SVGAttr.viewBox,
-        SVGAttr.preserveAspectRatio,
-        SVGAttr.gradientTransform,
-        SVGAttr.gradientUnits,
-        SVGAttr.spreadMethod,
-        SVGAttr.offset,
-        SVGAttr.fx,
-        SVGAttr.fy,
-        SVGAttr.fr,
-        SVGAttr.d,
-        SVGAttr.pathLength,
-        SVGAttr.points,
-        SVGAttr.x,
-        SVGAttr.y,
-        SVGAttr.width,
-        SVGAttr.height,
-        SVGAttr.x1,
-        SVGAttr.y1,
-        SVGAttr.x2,
-        SVGAttr.y2,
-        SVGAttr.cx,
-        SVGAttr.cy,
-        SVGAttr.r,
-        SVGAttr.rx,
-        SVGAttr.ry,
-        SVGAttr.transform,
+private fun isGeometryOrMetadata(@SVGAttr attribute: Int): Boolean =
+    when (attribute) {
+        SVGAttr.VIEW_BOX,
+        SVGAttr.PRESERVE_ASPECT_RATIO,
+        SVGAttr.GRADIENT_TRANSFORM,
+        SVGAttr.GRADIENT_UNITS,
+        SVGAttr.SPREAD_METHOD,
+        SVGAttr.OFFSET,
+        SVGAttr.FX,
+        SVGAttr.FY,
+        SVGAttr.FR,
+        SVGAttr.D,
+        SVGAttr.PATH_LENGTH,
+        SVGAttr.POINTS,
+        SVGAttr.X,
+        SVGAttr.Y,
+        SVGAttr.WIDTH,
+        SVGAttr.HEIGHT,
+        SVGAttr.X1,
+        SVGAttr.Y1,
+        SVGAttr.X2,
+        SVGAttr.Y2,
+        SVGAttr.CX,
+        SVGAttr.CY,
+        SVGAttr.R,
+        SVGAttr.RX,
+        SVGAttr.RY,
+        SVGAttr.TRANSFORM,
         SVGAttr.UNSUPPORTED -> true // Includes id, already handled by the XML parser.
         else -> false
     }
@@ -189,7 +189,7 @@ private fun Style.specifyFontVariation(axis: String, value: Float) {
  * @param isFromAttribute whether the property is a presentation attribute instead of CSS
  */
 internal fun Style.processStyleProperty(
-    attribute: SVGAttr,
+    @SVGAttr attribute: Int,
     value: String,
     isFromAttribute: Boolean = false,
 ) {
@@ -198,75 +198,75 @@ internal fun Style.processStyleProperty(
     if (value.isEmpty() || value == "inherit") return
 
     when (attribute) {
-        SVGAttr.fill -> {
+        SVGAttr.FILL -> {
             fill = parsePaintSpecifier(value)
             specify(Style.SPECIFIED_FILL)
         }
-        SVGAttr.fill_rule -> {
+        SVGAttr.FILL_RULE -> {
             fillRule = parseFillRule(value)
             specifyIfValid(Style.SPECIFIED_FILL_RULE, fillRule)
         }
-        SVGAttr.fill_opacity -> {
+        SVGAttr.FILL_OPACITY -> {
             fillOpacity = parseOpacity(value)
             specifyIfValid(Style.SPECIFIED_FILL_OPACITY, fillOpacity)
         }
-        SVGAttr.stroke -> {
+        SVGAttr.STROKE -> {
             stroke = parsePaintSpecifier(value)
             specify(Style.SPECIFIED_STROKE)
         }
-        SVGAttr.stroke_opacity -> {
+        SVGAttr.STROKE_OPACITY -> {
             strokeOpacity = parseOpacity(value)
             specifyIfValid(Style.SPECIFIED_STROKE_OPACITY, strokeOpacity)
         }
-        SVGAttr.stroke_width ->
+        SVGAttr.STROKE_WIDTH ->
             ignoringErrors {
                 strokeWidth = parseLength(value)
                 specify(Style.SPECIFIED_STROKE_WIDTH)
             }
-        SVGAttr.stroke_linecap -> {
+        SVGAttr.STROKE_LINECAP -> {
             strokeLineCap = parseStrokeLineCap(value)
             specifyIfValid(Style.SPECIFIED_STROKE_LINECAP, strokeLineCap)
         }
-        SVGAttr.stroke_linejoin -> {
+        SVGAttr.STROKE_LINEJOIN -> {
             strokeLineJoin = parseStrokeLineJoin(value)
             specifyIfValid(Style.SPECIFIED_STROKE_LINEJOIN, strokeLineJoin)
         }
-        SVGAttr.stroke_miterlimit ->
+        SVGAttr.STROKE_MITERLIMIT ->
             ignoringErrors {
                 strokeMiterLimit = parseFloat(value)
                 specify(Style.SPECIFIED_STROKE_MITERLIMIT)
             }
-        SVGAttr.stroke_dasharray if value == NONE -> {
+        SVGAttr.STROKE_DASHARRAY if value == NONE -> {
             strokeDashArray = null
             specify(Style.SPECIFIED_STROKE_DASHARRAY)
         }
-        SVGAttr.stroke_dasharray -> {
+        SVGAttr.STROKE_DASHARRAY -> {
             strokeDashArray = parseStrokeDashArray(value)
             specifyIfValid(Style.SPECIFIED_STROKE_DASHARRAY, strokeDashArray)
         }
-        SVGAttr.stroke_dashoffset ->
+        SVGAttr.STROKE_DASHOFFSET ->
             ignoringErrors {
                 strokeDashOffset = parseLength(value)
                 specify(Style.SPECIFIED_STROKE_DASHOFFSET)
             }
-        SVGAttr.opacity -> {
+        SVGAttr.OPACITY -> {
             opacity = parseOpacity(value)
             specify(Style.SPECIFIED_OPACITY)
         }
-        SVGAttr.color -> {
+        SVGAttr.COLOR -> {
             color = parseColour(value)
             specify(Style.SPECIFIED_COLOR)
         }
-        SVGAttr.font if !isFromAttribute -> parseFont(this, value)
-        SVGAttr.font_family -> {
+        SVGAttr.FONT if !isFromAttribute -> parseFont(this, value)
+        SVGAttr.FONT_FAMILY -> {
             fontFamily = parseFontFamily(value)
             specifyIfValid(Style.SPECIFIED_FONT_FAMILY, fontFamily)
         }
-        SVGAttr.font_size -> {
+        SVGAttr.FONT_SIZE -> {
             fontSize = parseFontSize(value)
             specifyIfValid(Style.SPECIFIED_FONT_SIZE, fontSize)
         }
-        SVGAttr.font_weight -> {
+        SVGAttr.FONT_WEIGHT -> {
             val weight = parseFontWeight(value)
             fontWeight = weight
             if (weight != null) {
@@ -275,13 +275,13 @@ internal fun Style.processStyleProperty(
                 specifyFontVariation(CSSFontVariationSettings.VARIATION_WEIGHT, weight)
             }
         }
-        SVGAttr.font_style -> {
+        SVGAttr.FONT_STYLE -> {
             fontStyle = parseFontStyle(value) // FIXME support oblique-with-angle
             specifyIfValid(Style.SPECIFIED_FONT_STYLE, fontStyle)
             // Also mirror that setting in the font-variation-settings.
             // This can cause double slant with italic fonts.
             // FIXME *************************
-            if (fontStyle == FontStyle.italic || fontStyle == FontStyle.oblique) {
+            if (fontStyle == FontStyle.ITALIC || fontStyle == FontStyle.OBLIQUE) {
                 // The CSS spec states: If no italic or oblique face is available, oblique faces
                 // may be synthesized by rendering non-obliqued faces with an artificial
                 // obliquing operation.
@@ -299,8 +299,8 @@ internal fun Style.processStyleProperty(
                 )
             }
         }
-        SVGAttr.font_stretch,
-        SVGAttr.font_width -> {
+        SVGAttr.FONT_STRETCH,
+        SVGAttr.FONT_WIDTH -> {
             val width = parseFontWidth(value)
             fontWidth = width
             if (width != null) {
@@ -309,23 +309,23 @@ internal fun Style.processStyleProperty(
                 specifyFontVariation(CSSFontVariationSettings.VARIATION_WIDTH, width)
             }
         }
-        SVGAttr.text_decoration -> {
+        SVGAttr.TEXT_DECORATION -> {
             textDecoration = parseTextDecoration(value)
             specifyIfValid(Style.SPECIFIED_TEXT_DECORATION, textDecoration)
         }
-        SVGAttr.direction -> {
+        SVGAttr.DIRECTION -> {
             direction = parseTextDirection(value)
             specifyIfValid(Style.SPECIFIED_DIRECTION, direction)
         }
-        SVGAttr.text_anchor -> {
+        SVGAttr.TEXT_ANCHOR -> {
             textAnchor = parseTextAnchor(value)
             specifyIfValid(Style.SPECIFIED_TEXT_ANCHOR, textAnchor)
         }
-        SVGAttr.overflow -> {
+        SVGAttr.OVERFLOW -> {
             overflow = parseOverflow(value)
             specifyIfValid(Style.SPECIFIED_OVERFLOW, overflow)
         }
-        SVGAttr.marker -> {
+        SVGAttr.MARKER -> {
             markerStart = parseFunctionalIRI(value)
             markerMid = markerStart
             markerEnd = markerStart
@@ -335,148 +335,148 @@ internal fun Style.processStyleProperty(
                     Style.SPECIFIED_MARKER_END,
             )
         }
-        SVGAttr.marker_start -> {
+        SVGAttr.MARKER_START -> {
             markerStart = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_MARKER_START)
         }
-        SVGAttr.marker_mid -> {
+        SVGAttr.MARKER_MID -> {
             markerMid = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_MARKER_MID)
         }
-        SVGAttr.marker_end -> {
+        SVGAttr.MARKER_END -> {
             markerEnd = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_MARKER_END)
         }
-        SVGAttr.display if value in VALID_DISPLAY_VALUES -> {
+        SVGAttr.DISPLAY if value in VALID_DISPLAY_VALUES -> {
             display = value != NONE
             specify(Style.SPECIFIED_DISPLAY)
         }
-        SVGAttr.visibility if value in VALID_VISIBILITY_VALUES -> {
+        SVGAttr.VISIBILITY if value in VALID_VISIBILITY_VALUES -> {
             visibility = value == "visible"
             specify(Style.SPECIFIED_VISIBILITY)
         }
-        SVGAttr.stop_color -> {
+        SVGAttr.STOP_COLOR -> {
             stopColor = parseSolidPaint(value)
             specify(Style.SPECIFIED_STOP_COLOR)
         }
-        SVGAttr.stop_opacity -> {
+        SVGAttr.STOP_OPACITY -> {
             stopOpacity = parseOpacity(value)
             specify(Style.SPECIFIED_STOP_OPACITY)
         }
-        SVGAttr.clip -> {
+        SVGAttr.CLIP -> {
             clip = parseClip(value)
             specifyIfValid(Style.SPECIFIED_CLIP, clip)
         }
-        SVGAttr.clip_path -> {
+        SVGAttr.CLIP_PATH -> {
             clipPath = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_CLIP_PATH)
         }
-        SVGAttr.clip_rule -> {
+        SVGAttr.CLIP_RULE -> {
             clipRule = parseFillRule(value)
             specify(Style.SPECIFIED_CLIP_RULE)
         }
-        SVGAttr.mask -> {
+        SVGAttr.MASK -> {
             mask = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_MASK)
         }
-        SVGAttr.filter -> {
+        SVGAttr.FILTER -> {
             filter = parseFunctionalIRI(value)
             specify(Style.SPECIFIED_FILTER)
         }
-        SVGAttr.color_interpolation_filters -> {
+        SVGAttr.COLOR_INTERPOLATION_FILTERS -> {
             colorInterpolationFilters = parseColorInterpolation(value)
             specifyIfValid(Style.SPECIFIED_COLOR_INTERPOLATION_FILTERS, colorInterpolationFilters)
         }
-        SVGAttr.flood_color -> {
+        SVGAttr.FLOOD_COLOR -> {
             floodColor = parseSolidPaint(value)
             specify(Style.SPECIFIED_FLOOD_COLOR)
         }
-        SVGAttr.flood_opacity -> {
+        SVGAttr.FLOOD_OPACITY -> {
             floodOpacity = parseOpacity(value)
             specifyIfValid(Style.SPECIFIED_FLOOD_OPACITY, floodOpacity)
         }
-        SVGAttr.lighting_color -> {
+        SVGAttr.LIGHTING_COLOR -> {
             lightingColor = parseSolidPaint(value)
             specify(Style.SPECIFIED_LIGHTING_COLOR)
         }
         // SVG 1.2 Tiny
-        SVGAttr.solid_color if isFromAttribute -> {
+        SVGAttr.SOLID_COLOR if isFromAttribute -> {
             solidColor = parseSolidPaint(value)
             specify(Style.SPECIFIED_SOLID_COLOR)
         }
         // SVG 1.2 Tiny
-        SVGAttr.solid_opacity if isFromAttribute -> {
+        SVGAttr.SOLID_OPACITY if isFromAttribute -> {
             solidOpacity = parseOpacity(value)
             specify(Style.SPECIFIED_SOLID_OPACITY)
         }
         // SVG 1.2 Tiny
-        SVGAttr.viewport_fill -> {
+        SVGAttr.VIEWPORT_FILL -> {
             viewportFill = parseSolidPaint(value)
             specify(Style.SPECIFIED_VIEWPORT_FILL)
         }
         // SVG 1.2 Tiny
-        SVGAttr.viewport_fill_opacity -> {
+        SVGAttr.VIEWPORT_FILL_OPACITY -> {
             viewportFillOpacity = parseOpacity(value)
             specify(Style.SPECIFIED_VIEWPORT_FILL_OPACITY)
         }
-        SVGAttr.vector_effect -> {
+        SVGAttr.VECTOR_EFFECT -> {
             vectorEffect = parseVectorEffect(value)
             specifyIfValid(Style.SPECIFIED_VECTOR_EFFECT, vectorEffect)
         }
-        SVGAttr.image_rendering -> {
+        SVGAttr.IMAGE_RENDERING -> {
             imageRendering = parseRenderQuality(value)
             specifyIfValid(Style.SPECIFIED_IMAGE_RENDERING, imageRendering)
         }
-        SVGAttr.isolation if !isFromAttribute -> {
+        SVGAttr.ISOLATION if !isFromAttribute -> {
             isolation = parseIsolation(value)
             specifyIfValid(Style.SPECIFIED_ISOLATION, isolation)
         }
-        SVGAttr.mix_blend_mode if !isFromAttribute -> {
+        SVGAttr.MIX_BLEND_MODE if !isFromAttribute -> {
             mixBlendMode = CSSBlendMode.fromString(value)
             specify(Style.SPECIFIED_MIX_BLEND_MODE)
         }
-        SVGAttr.font_kerning if !isFromAttribute -> {
+        SVGAttr.FONT_KERNING if !isFromAttribute -> {
             fontKerning = CSSFontFeatureSettings.parseFontKerning(value)
             specifyIfValid(Style.SPECIFIED_FONT_KERNING, fontKerning)
         }
-        SVGAttr.font_variant if !isFromAttribute ->
+        SVGAttr.FONT_VARIANT if !isFromAttribute ->
             CSSFontFeatureSettings.parseFontVariant(this, value)
-        SVGAttr.font_variant_ligatures if !isFromAttribute -> {
+        SVGAttr.FONT_VARIANT_LIGATURES if !isFromAttribute -> {
             fontVariantLigatures = CSSFontFeatureSettings.parseVariantLigatures(value)
             specifyIfValid(Style.SPECIFIED_FONT_VARIANT_LIGATURES, fontVariantLigatures)
         }
-        SVGAttr.font_variant_position if !isFromAttribute -> {
+        SVGAttr.FONT_VARIANT_POSITION if !isFromAttribute -> {
             fontVariantPosition = CSSFontFeatureSettings.parseVariantPosition(value)
             specifyIfValid(Style.SPECIFIED_FONT_VARIANT_POSITION, fontVariantPosition)
         }
-        SVGAttr.font_variant_caps if !isFromAttribute -> {
+        SVGAttr.FONT_VARIANT_CAPS if !isFromAttribute -> {
             fontVariantCaps = CSSFontFeatureSettings.parseVariantCaps(value)
             specifyIfValid(Style.SPECIFIED_FONT_VARIANT_CAPS, fontVariantCaps)
         }
-        SVGAttr.font_variant_numeric if !isFromAttribute -> {
+        SVGAttr.FONT_VARIANT_NUMERIC if !isFromAttribute -> {
             fontVariantNumeric = CSSFontFeatureSettings.parseVariantNumeric(value)
             specifyIfValid(Style.SPECIFIED_FONT_VARIANT_NUMERIC, fontVariantNumeric)
         }
-        SVGAttr.font_variant_east_asian if !isFromAttribute -> {
+        SVGAttr.FONT_VARIANT_EAST_ASIAN if !isFromAttribute -> {
             fontVariantEastAsian = CSSFontFeatureSettings.parseEastAsian(value)
             specifyIfValid(Style.SPECIFIED_FONT_VARIANT_EAST_ASIAN, fontVariantEastAsian)
         }
-        SVGAttr.font_feature_settings if !isFromAttribute -> {
+        SVGAttr.FONT_FEATURE_SETTINGS if !isFromAttribute -> {
             fontFeatureSettings = CSSFontFeatureSettings.parseFontFeatureSettings(value)
             specifyIfValid(Style.SPECIFIED_FONT_FEATURE_SETTINGS, fontFeatureSettings)
         }
-        SVGAttr.font_variation_settings if !isFromAttribute -> {
+        SVGAttr.FONT_VARIATION_SETTINGS if !isFromAttribute -> {
             val parsed = CSSFontVariationSettings.parseFontVariationSettings(value)
             val settings = fontVariationSettings ?: CSSFontVariationSettings()
             if (parsed != null) settings.applySettings(parsed)
             fontVariationSettings = settings
             specify(Style.SPECIFIED_FONT_VARIATION_SETTINGS)
         }
-        SVGAttr.letter_spacing -> {
+        SVGAttr.LETTER_SPACING -> {
             letterSpacing = parseLetterOrWordSpacing(value)
             specifyIfValid(Style.SPECIFIED_LETTER_SPACING, letterSpacing)
         }
-        SVGAttr.word_spacing -> {
+        SVGAttr.WORD_SPACING -> {
             wordSpacing = parseLetterOrWordSpacing(value)
             specifyIfValid(Style.SPECIFIED_WORD_SPACING, wordSpacing)
         }
@@ -504,7 +504,7 @@ private fun parseFont(style: Style, value: String) {
     if ("|$value|" in SYSTEM_FONTS) return
 
     var fontWeight: Float? = null
-    var fontStyle: FontStyle? = null
+    @FontStyle var fontStyle: String? = null
     var fontWidth: Float? = null
     var isSmallCaps = false
 
@@ -548,9 +548,9 @@ private fun parseFont(style: Style, value: String) {
     style.fontFamily = parseFontFamily(scan.restOfText()!!)
     style.fontSize = fontSize
     style.fontWeight = fontWeight ?: Style.FONT_WEIGHT_NORMAL
-    style.fontStyle = fontStyle ?: FontStyle.normal
+    style.fontStyle = fontStyle ?: FontStyle.NORMAL
     style.fontWidth = fontWidth ?: Style.FONT_WIDTH_NORMAL
-    style.fontKerning = FontKerning.auto
+    style.fontKerning = FontKerning.AUTO
     style.setFontVariants(
         ligatures = CSSFontFeatureSettings.LIGATURES_NORMAL,
         position = CSSFontFeatureSettings.POSITION_ALL_OFF,
@@ -625,21 +625,23 @@ private fun parseFontWidth(value: String): Float? {
 }
 
 /** Parse a font style keyword */
-private fun parseFontStyle(value: String): FontStyle? = FontStyle.entries.find { it.name == value }
+@FontStyle private fun parseFontStyle(value: String): String? = FontStyle.fromString(value)
 
 /** Parse a text decoration keyword */
-private fun parseTextDecoration(value: String): TextDecoration? =
+@TextDecoration
+private fun parseTextDecoration(value: String): String? =
     when (value) {
-        NONE -> TextDecoration.None
-        "underline" -> TextDecoration.Underline
-        "overline" -> TextDecoration.Overline
-        "line-through" -> TextDecoration.LineThrough
-        "blink" -> TextDecoration.Blink
+        NONE -> TextDecoration.NONE
+        "underline" -> TextDecoration.UNDERLINE
+        "overline" -> TextDecoration.OVERLINE
+        "line-through" -> TextDecoration.LINE_THROUGH
+        "blink" -> TextDecoration.BLINK
         else -> null
     }
 
 /** Parse a text direction keyword */
-private fun parseTextDirection(value: String): TextDirection? =
+@TextDirection
+private fun parseTextDirection(value: String): String? =
     when (value) {
         "ltr" -> TextDirection.LTR
         "rtl" -> TextDirection.RTL
@@ -647,28 +649,31 @@ private fun parseTextDirection(value: String): TextDirection? =
     }
 
 /** Parse fill rule */
-private fun parseFillRule(value: String): FillRule? =
+@FillRule
+private fun parseFillRule(value: String): String? =
     when (value) {
-        "nonzero" -> FillRule.NonZero
-        "evenodd" -> FillRule.EvenOdd
+        "nonzero" -> FillRule.NON_ZERO
+        "evenodd" -> FillRule.EVEN_ODD
         else -> null
     }
 
 /** Parse stroke-linecap */
-private fun parseStrokeLineCap(value: String): LineCap? =
+@LineCap
+private fun parseStrokeLineCap(value: String): String? =
     when (value) {
-        "butt" -> LineCap.Butt
-        "round" -> LineCap.Round
-        "square" -> LineCap.Square
+        "butt" -> LineCap.BUTT
+        "round" -> LineCap.ROUND
+        "square" -> LineCap.SQUARE
         else -> null
     }
 
 /** Parse stroke-linejoin */
-private fun parseStrokeLineJoin(value: String): LineJoin? =
+@LineJoin
+private fun parseStrokeLineJoin(value: String): String? =
     when (value) {
-        "miter" -> LineJoin.Miter
-        "round" -> LineJoin.Round
-        "bevel" -> LineJoin.Bevel
+        "miter" -> LineJoin.MITER
+        "round" -> LineJoin.ROUND
+        "bevel" -> LineJoin.BEVEL
         else -> null
     }
 
@@ -693,11 +698,12 @@ private fun parseStrokeDashArray(value: String): List<Length>? {
 }
 
 /** Parse a text anchor keyword */
-private fun parseTextAnchor(value: String): TextAnchor? =
+@TextAnchor
+private fun parseTextAnchor(value: String): String? =
     when (value) {
-        "start" -> TextAnchor.Start
-        "middle" -> TextAnchor.Middle
-        "end" -> TextAnchor.End
+        "start" -> TextAnchor.START
+        "middle" -> TextAnchor.MIDDLE
+        "end" -> TextAnchor.END
         else -> null
     }
 
@@ -735,28 +741,30 @@ private fun parseLengthOrAuto(scan: TextScanner): Length? =
     if (scan.consume("auto")) Length.ZERO else scan.nextLength()
 
 /** Parse a vector effect keyword */
-private fun parseVectorEffect(value: String): VectorEffect? =
+@VectorEffect
+private fun parseVectorEffect(value: String): String? =
     when (value) {
-        NONE -> VectorEffect.None
-        "non-scaling-stroke" -> VectorEffect.NonScalingStroke
+        NONE -> VectorEffect.NONE
+        "non-scaling-stroke" -> VectorEffect.NON_SCALING_STROKE
         else -> null
     }
 
 /** Parse a rendering quality property */
-private fun parseRenderQuality(value: String): RenderQuality? =
-    RenderQuality.entries.find { it.name == value }
+@RenderQuality
+private fun parseRenderQuality(value: String): String? = RenderQuality.fromString(value)
 
 /** Parse a color-interpolation-filters property */
-private fun parseColorInterpolation(value: String): ColorInterpolation? =
+@ColorInterpolation
+private fun parseColorInterpolation(value: String): String? =
     when (value) {
-        "sRGB" -> ColorInterpolation.sRGB
+        "sRGB" -> ColorInterpolation.S_RGB
         "auto",
-        "linearRGB" -> ColorInterpolation.linearRGB
+        "linearRGB" -> ColorInterpolation.LINEAR_RGB
         else -> null
     }
 
 /** Parse an isolation property */
-private fun parseIsolation(value: String): Isolation? = Isolation.entries.find { it.name == value }
+@Isolation private fun parseIsolation(value: String): String? = Isolation.fromString(value)
 
 private fun parseLetterOrWordSpacing(value: String): Length? =
     if (value == NORMAL) {
@@ -764,7 +772,7 @@ private fun parseLetterOrWordSpacing(value: String): Length? =
     } else {
         try {
             // Percent units were removed in SVG2 and are treated as an error.
-            parseLength(value).takeIf { it.unit != LengthUnit.percent }
+            parseLength(value).takeIf { it.unit != LengthUnit.PERCENT }
         } catch (_: SVGParseException) {
             null
         }

@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
+    id("com.android.lint")
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.kotlinMultiplatformAndroidLibrary)
     alias(libs.plugins.composeMultiplatform)
@@ -53,6 +54,7 @@ kotlin {
             api(libs.compose.ui)
             api(libs.compose.components.resources)
         }
+        androidMain.dependencies { compileOnly(libs.androidx.annotation) }
         commonTest.dependencies { implementation(libs.kotlin.test) }
         getByName("androidHostTest").dependencies {
             implementation(libs.androidx.activity.compose)

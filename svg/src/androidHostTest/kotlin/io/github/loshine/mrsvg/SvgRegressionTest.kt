@@ -350,10 +350,10 @@ class SvgRegressionTest {
 
     @Test
     fun lengthSuffixesPreserveUnitsAndScientificNotation() {
-        assertEquals(LengthUnit.px, parseLength("1").unit)
+        assertEquals(LengthUnit.PX, parseLength("1").unit)
         assertEquals(125f, parseLength("1.25e2").value)
-        assertEquals(LengthUnit.percent, parseLength("5%").unit)
-        assertEquals(LengthUnit.cm, parseLength("2CM").unit)
+        assertEquals(LengthUnit.PERCENT, parseLength("5%").unit)
+        assertEquals(LengthUnit.CM, parseLength("2CM").unit)
         assertFailsWith<SVGParseException> { parseLength("12zz") }
     }
 

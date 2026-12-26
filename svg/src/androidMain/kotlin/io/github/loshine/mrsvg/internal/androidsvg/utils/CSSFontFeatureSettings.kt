@@ -26,8 +26,8 @@ private constructor(private val settings: HashMap<String, Int>) {
 
     fun applySettings(other: CSSFontFeatureSettings) = settings.putAll(other.settings)
 
-    fun applyKerning(kerning: FontKerning?) {
-        settings["kern"] = if (kerning == FontKerning.none) VALUE_OFF else VALUE_ON
+    fun applyKerning(@FontKerning kerning: String?) {
+        settings["kern"] = if (kerning == FontKerning.NONE) VALUE_OFF else VALUE_ON
     }
 
     override fun toString(): String =
@@ -211,8 +211,7 @@ private constructor(private val settings: HashMap<String, Int>) {
             return result
         }
 
-        fun parseFontKerning(value: String): FontKerning? =
-            FontKerning.entries.find { it.name == value }
+        @FontKerning fun parseFontKerning(value: String): String? = FontKerning.fromString(value)
 
         /** Parse a font-variant-ligatures property */
         fun parseVariantLigatures(value: String): CSSFontFeatureSettings? =
