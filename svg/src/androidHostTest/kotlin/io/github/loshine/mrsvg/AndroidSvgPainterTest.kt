@@ -517,6 +517,73 @@ class AndroidSvgPainterTest {
     }
 
     @Test
+    fun failedCappedDrawStaysBlankUntilLogicalSizeChanges() {
+        var renders = 0
+        val document =
+            object : SvgDocument {
+                override val defaultSizePx = Size(20f, 20f)
+
+                override fun renderToCanvas(
+                    canvas: android.graphics.Canvas,
+                    width: Float,
+                    height: Float,
+                ) {
+                    renders++
+                    canvas.drawColor(AndroidColor.RED)
+                    if (width == 40f) error("Cannot render at this size")
+                }
+            }
+        val painter = AndroidSvgPainter(document, Density(1f), maxBitmapEdge = 20)
+        fun draw(size: Int) =
+            renderPainterToBitmap(painter, size, size, 1f).getPixel(size - 2, size - 2)
+
+        assertEquals(AndroidColor.RED, draw(20))
+        val backing = assertNotNull(painter.drawCache.cachedImage)
+        assertEquals(AndroidColor.TRANSPARENT, draw(40))
+        assertEquals(AndroidColor.TRANSPARENT, draw(40))
+        assertEquals(2, renders)
+        assertEquals(AndroidColor.RED, draw(60))
+        assertEquals(AndroidColor.RED, draw(20))
+        assertEquals(4, renders)
+        assertSame(backing, painter.drawCache.cachedImage)
+    }
+
+    @Test
+    fun fractionalViewportChangesInvalidateTheSameRoundedBitmapSize() {
+        val sizes = mutableListOf<Size>()
+        val document =
+            object : SvgDocument {
+                override val defaultSizePx = Size(10f, 10f)
+
+                override fun renderToCanvas(
+                    canvas: android.graphics.Canvas,
+                    width: Float,
+                    height: Float,
+                ) {
+                    sizes.add(Size(width, height))
+                }
+            }
+        val painter = AndroidSvgPainter(document, Density(1f))
+        val first = Size(9.25f, 10f)
+        val second = Size(9.75f, 10f)
+        CanvasDrawScope().draw(
+            Density(1f),
+            LayoutDirection.Ltr,
+            Canvas(ImageBitmap(10, 10)),
+            Size(10f, 10f),
+        ) {
+            with(painter) {
+                draw(first)
+                draw(first, alpha = 0.5f)
+                draw(second)
+                draw(second, colorFilter = ColorFilter.tint(Color.Red))
+            }
+        }
+        assertEquals(listOf(first, second), sizes)
+        assertEquals(IntSize(10, 10), painter.drawCache.cachedSize)
+    }
+
+    @Test
     fun cappedBitmapDownsamplingPreservesNonScalingStrokeWidth() {
         val svgXml =
             """
