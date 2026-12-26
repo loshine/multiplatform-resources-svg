@@ -136,6 +136,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
     // The 'render parent' for some elements (eg <use> references) is different from its DOM parent.
     private val parentStack = ArrayDeque<SvgElement>()
 
+    private val activeClipPaths = mutableSetOf<ClipPath>()
+
     /** Keeps track of current transform as we descend into element tree */
     private val matrixStack = ArrayDeque<Matrix>()
 
@@ -1091,6 +1093,10 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         val ref = document.resolveIRI(obj.href)
         if (ref == null) {
             Log.e(TAG, "Use reference '${obj.href}' not found")
+            return
+        }
+        if (ref === obj || parentStack.any { it === ref || it === obj }) {
+            Log.e(TAG, "Circular use reference '${obj.href}'")
             return
         }
 
@@ -2749,9 +2755,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
             styleStatePush()
             updateStyleForElement(stop)
-            // Upstream doesn't support 'currentColor' here
-            val colour = state.style.stopColor as Colour
-            colours[i] = colourWithOpacity(colour.colour, state.style.stopOpacity)
+            val style = state.style
+            colours[i] = colourWithOpacity(style.resolveColor(style.stopColor), style.stopOpacity)
             styleStatePop()
         }
     }
@@ -2859,95 +2864,99 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
         // exist or the object is not a clipPath element), no clipping is applied.
         if (clipPath !is ClipPath) return null
 
-        // "Properties inherit into the <clipPath> element from its ancestors; properties do not
-        // inherit from the element referencing the <clipPath> element." (sect 14.3.5)
-        return withStyleOfAncestors(clipPath) {
-            val m = Matrix()
-            if (clipPath.clipPathUnitsAreUser == false) m.preMapUnitSquareTo(boundingBox.orFail())
-            clipPath.transform?.let { m.preConcat(it) }
+        if (!activeClipPaths.add(clipPath)) {
+            Log.e(TAG, "Circular clipPath reference '$iri'")
+            return null
+        }
 
-            val combinedPath = Path()
-            for (child in clipPath.children) {
-                if (child !is SvgElement) continue
-                objectToPath(child)?.let { combinedPath.op(it, Path.Op.UNION) }
+        return try {
+            // "Properties inherit into the <clipPath> element from its ancestors; properties do not
+            // inherit from the element referencing the <clipPath> element." (sect 14.3.5)
+            withStyleOfAncestors(clipPath) {
+                val m = Matrix()
+                if (clipPath.clipPathUnitsAreUser == false)
+                    m.preMapUnitSquareTo(boundingBox.orFail())
+                clipPath.transform?.let { m.preConcat(it) }
+
+                val combinedPath = Path()
+                for (child in clipPath.children) {
+                    if (child !is SvgElement) continue
+                    objectToPath(child)?.let { combinedPath.op(it, Path.Op.UNION) }
+                }
+
+                // Does the clippath also have a clippath?
+                if (state.style.clipPath != null) {
+                    val clipBox =
+                        clipPath.boundingBox
+                            ?: calculatePathBounds(combinedPath).also { clipPath.boundingBox = it }
+                    calculateClipPath(clipBox)?.let { combinedPath.op(it, Path.Op.INTERSECT) }
+                }
+
+                combinedPath.transform(m)
+                combinedPath
             }
-
-            // Does the clippath also have a clippath?
-            if (state.style.clipPath != null) {
-                val clipBox =
-                    clipPath.boundingBox
-                        ?: calculatePathBounds(combinedPath).also { clipPath.boundingBox = it }
-                calculateClipPath(clipBox)?.let { combinedPath.op(it, Path.Op.INTERSECT) }
-            }
-
-            combinedPath.transform(m)
-            combinedPath
+        } finally {
+            activeClipPaths.remove(clipPath)
         }
     }
 
     /**
      * Convert the clipPath child element to a path. Transformed if need be, and clipped also if it
      * has its own clippath.
-     *
-     * Note that, just like upstream, the style state isn't restored for elements that can't be used
-     * in a clip path.
      */
     private fun objectToPath(obj: SvgElement, allowUse: Boolean = true): Path? {
-        // Save style state
         styleStatePush()
+        try {
+            updateStyleForElement(obj)
 
-        updateStyleForElement(obj)
+            if (!display() || !visible()) return null
 
-        if (!display() || !visible()) {
-            styleStatePop()
-            return null
-        }
+            val path: Path
+            when (obj) {
+                is Use -> {
+                    if (!allowUse) {
+                        Log.e(
+                            TAG,
+                            "<use> elements inside a <clipPath> cannot reference another <use>",
+                        )
+                        return null
+                    }
 
-        val path: Path
-        when (obj) {
-            is Use -> {
-                if (!allowUse) {
-                    Log.e(TAG, "<use> elements inside a <clipPath> cannot reference another <use>")
+                    // Locate the referenced object
+                    val ref = document.resolveIRI(obj.href)
+                    if (ref == null) Log.e(TAG, "Use reference '${obj.href}' not found")
+                    if (ref !is SvgElement) return null
+
+                    path = objectToPath(ref, allowUse = false) ?: return null
+                    if (obj.boundingBox == null) obj.boundingBox = calculatePathBounds(path)
+                    obj.transform?.let { path.transform(it) }
                 }
-
-                // Locate the referenced object
-                val ref = document.resolveIRI(obj.href)
-                if (ref == null) Log.e(TAG, "Use reference '${obj.href}' not found")
-                if (ref !is SvgElement) {
-                    styleStatePop()
+                is Line -> return null // A line has no area
+                is GraphicsElement -> {
+                    path = makePathAndBoundingBox(obj)
+                    obj.transform?.let { path.transform(it) }
+                    path.fillType = fillType(state.style.clipRule)
+                }
+                is Text -> {
+                    path = makePathAndBoundingBox(obj)
+                    obj.transform?.let { path.transform(it) }
+                    path.fillType = fillType(state.style.clipRule)
+                }
+                else -> {
+                    Log.e(TAG, "Invalid ${obj.nodeName} element found in clipPath definition")
                     return null
                 }
+            }
 
-                path = objectToPath(ref, allowUse = false) ?: return null
-                if (obj.boundingBox == null) obj.boundingBox = calculatePathBounds(path)
-                obj.transform?.let { path.transform(it) }
+            // Does the clippath child element also have a clippath?
+            if (state.style.clipPath != null) {
+                calculateClipPath(obj.boundingBox)?.let { path.op(it, Path.Op.INTERSECT) }
             }
-            is Line -> return null // A line has no area
-            is GraphicsElement -> {
-                path = makePathAndBoundingBox(obj)
-                obj.transform?.let { path.transform(it) }
-                path.fillType = fillType(state.style.clipRule)
-            }
-            is Text -> {
-                path = makePathAndBoundingBox(obj)
-                obj.transform?.let { path.transform(it) }
-                path.fillType = fillType(state.style.clipRule)
-            }
-            else -> {
-                Log.e(TAG, "Invalid ${obj.nodeName} element found in clipPath definition")
-                return null
-            }
+
+            return path
+        } finally {
+            styleStatePop()
         }
-
-        // Does the clippath child element also have a clippath?
-        if (state.style.clipPath != null) {
-            calculateClipPath(obj.boundingBox)?.let { path.op(it, Path.Op.INTERSECT) }
-        }
-
-        // Restore style state
-        styleStatePop()
-
-        return path
     }
 
     private inner class PlainTextToPath(private var x: Float, private val y: Float) :

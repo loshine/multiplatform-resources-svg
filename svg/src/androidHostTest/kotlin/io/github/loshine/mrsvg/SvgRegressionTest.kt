@@ -1,0 +1,180 @@
+package io.github.loshine.mrsvg
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SvgRegressionTest {
+    @Test
+    fun circularClipsIgnoreOnlyTheRecursiveReference() {
+        for (definition in
+            listOf(
+                """
+                <clipPath id="a" clip-path="url(#a)">
+                    <rect width="40" height="100"/>
+                </clipPath>
+                """,
+                """
+                <clipPath id="a" clip-path="url(#b)">
+                    <rect width="80" height="100"/>
+                </clipPath>
+                <clipPath id="b" clip-path="url(#a)">
+                    <rect width="40" height="100"/>
+                </clipPath>
+                """,
+                """
+                <clipPath id="a">
+                    <rect width="40" height="100" clip-path="url(#a)"/>
+                </clipPath>
+                """,
+            )) {
+            val bitmap =
+                render(
+                    """
+                    $definition
+                    <rect width="100" height="50" clip-path="url(#a)"/>
+                    <rect y="50" width="100" height="50" clip-path="url(#a)"/>
+                    """,
+                )
+            for (y in listOf(25, 75)) {
+                assertEquals(Color.BLACK, bitmap.getPixel(20, y), definition)
+                assertEquals(Color.TRANSPARENT, bitmap.getPixel(60, y), definition)
+            }
+        }
+    }
+
+    @Test
+    fun closePathKeepsTheValidPrefixAndRequiresAnExplicitNextCommand() {
+        for (suffix in listOf("z10 10", "z-5", "z#", "Z10", "z,")) {
+            val bitmap = render("""<path d="M10 10h30v30$suffix"/>""")
+            assertEquals(Color.BLACK, bitmap.getPixel(30, 20), suffix)
+        }
+
+        val valid = render("""<path d="M10 10 40 10 40 40z m50 0 30 0 0 30z"/>""")
+        assertEquals(Color.BLACK, valid.getPixel(30, 20))
+        assertEquals(Color.BLACK, valid.getPixel(80, 20))
+    }
+
+    @Test
+    fun circularUsesAreSkippedWithoutHidingSiblingsOrValidInstances() {
+        val bitmap =
+            render(
+                """
+                <use id="self" href="#self"/>
+                <use id="a" href="#b"/><use id="b" href="#a"/>
+                <g id="group">
+                    <use href="#group" x="25"/>
+                    <rect width="20" height="20"/>
+                </g>
+                <use href="#group" x="50"/>
+                """,
+            )
+        assertEquals(Color.BLACK, bitmap.getPixel(10, 10))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 10))
+        assertEquals(Color.BLACK, bitmap.getPixel(60, 10))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(85, 10))
+    }
+
+    @Test
+    fun gradientStopsResolveCurrentColorFromTheirOwnStyles() {
+        val bitmap =
+            render(
+                """
+                <linearGradient id="g" color="blue">
+                    <stop offset="0.4" stop-color="currentColor"/>
+                    <stop offset="0.6" color="lime" stop-color="currentColor"/>
+                </linearGradient>
+                <rect width="100" height="100" color="red" fill="url(#g)"/>
+                """,
+            )
+        assertEquals(Color.BLUE, bitmap.getPixel(10, 50))
+        assertEquals(Color.GREEN, bitmap.getPixel(90, 50))
+    }
+
+    @Test
+    fun tinyNumbersWithLongSignificandsKeepTheirValue() {
+        for (number in
+            listOf(
+                "97400620001784675E-58",
+                "97400620001784675E-59",
+                "123456789012345e-59",
+                "1234567890123456789e-63",
+            )) {
+            assertEquals(
+                number.toFloat(),
+                NumberParser().parseNumber(number, 0, number.length),
+                number,
+            )
+        }
+    }
+
+    @Test
+    fun invalidClipChildrenDoNotLeakStyles() {
+        for (invalid in
+            listOf(
+                """<line x2="9" y2="9"/>""",
+                """<image width="5" height="5"/>""",
+                "<g/>",
+                """<use href="#group" fill="red"/>""",
+            )) {
+            val bitmap =
+                render(
+                    """
+                    <defs><g id="group"/></defs>
+                    <clipPath id="c">
+                        $invalid
+                        <rect width="40" height="40"/>
+                    </clipPath>
+                    <g fill="blue">
+                        <rect width="50" height="50" clip-path="url(#c)"/>
+                        <rect x="50" y="50" width="50" height="50"/>
+                    </g>
+                    <rect x="50" width="50" height="50"/>
+                    """,
+                )
+            assertEquals(Color.BLUE, bitmap.getPixel(20, 20), invalid)
+            assertEquals(Color.TRANSPARENT, bitmap.getPixel(45, 45), invalid)
+            assertEquals(Color.BLUE, bitmap.getPixel(75, 75), invalid)
+            assertEquals(Color.BLACK, bitmap.getPixel(75, 25), invalid)
+        }
+    }
+
+    @Test
+    fun clipPathSkipsNestedUseButKeepsDirectUse() {
+        val bitmap =
+            render(
+                """
+                <defs>
+                    <rect id="left" width="30" height="50"/>
+                    <rect id="right" x="50" width="30" height="50"/>
+                    <use id="nested" href="#right"/>
+                </defs>
+                <clipPath id="c">
+                    <use id="self" href="#self"/>
+                    <use href="#nested"/>
+                    <use href="#left"/>
+                </clipPath>
+                <rect width="100" height="100" clip-path="url(#c)"/>
+                """,
+            )
+        assertEquals(Color.BLACK, bitmap.getPixel(10, 10))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(60, 10))
+    }
+
+    private fun render(body: String): Bitmap {
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">$body</svg>"""
+        val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
+        AndroidSvgDecoder.decode(svg.toByteArray()).renderToCanvas(Canvas(bitmap), 100f, 100f)
+        return bitmap
+    }
+}

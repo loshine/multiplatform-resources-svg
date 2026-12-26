@@ -2271,8 +2271,13 @@ internal class SVGParserImpl(
                 scan.skipCommaWhitespace()
                 if (scan.empty()) return path
 
-                // Test to see if there is another set of coords for the current path command
-                command = scan.nextLetter() ?: command
+                val next = scan.nextLetter()
+                if (next != null) {
+                    command = next
+                } else if (command == 'Z' || command == 'z') {
+                    // Closepath takes no coordinates, so it cannot repeat implicitly.
+                    return path
+                }
             }
         }
 

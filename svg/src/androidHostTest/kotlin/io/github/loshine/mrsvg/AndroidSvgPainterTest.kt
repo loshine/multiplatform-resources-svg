@@ -375,9 +375,7 @@ class AndroidSvgPainterTest {
     }
 
     @Test
-    fun drawTimeRuntimeExceptionDegradesToBlankAndRestoresCanvasSaveDepth() {
-        // AndroidSVG parses stop-color="currentColor" successfully but throws
-        // ClassCastException during renderToCanvas.
+    fun gradientInheritsCurrentColorFromSvgRoot() {
         val currentColorGradientSvg =
             """
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" color="#FF0000">
@@ -396,9 +394,12 @@ class AndroidSvgPainterTest {
         val painter = AndroidSvgPainter(doc, Density(1f))
 
         val rendered = renderPainterToBitmap(painter, width = 20, height = 20, density = 1f)
-        assertEquals(0, AndroidColor.alpha(rendered.getPixel(10, 10)))
+        assertTrue(AndroidColor.red(rendered.getPixel(1, 10)) > 200)
+        assertTrue(AndroidColor.blue(rendered.getPixel(18, 10)) > 200)
+    }
 
-        // Also verify unbalanced save() depth before a throw is restored cleanly.
+    @Test
+    fun drawTimeRuntimeExceptionDegradesToBlankAndRestoresCanvasSaveDepth() {
         var saveDepthBeforeThrow = -1
         var saveDepthAfterSecondDraw = -1
         var shouldThrow = true
@@ -415,6 +416,7 @@ class AndroidSvgPainterTest {
                         saveDepthBeforeThrow = canvas.saveCount
                         canvas.save()
                         canvas.save()
+                        canvas.drawColor(AndroidColor.RED)
                         throw IllegalStateException("simulated AndroidSVG draw failure")
                     } else {
                         saveDepthAfterSecondDraw = canvas.saveCount
@@ -422,7 +424,8 @@ class AndroidSvgPainterTest {
                 }
             }
         val throwingPainter = AndroidSvgPainter(throwingDoc, Density(1f))
-        renderPainterToBitmap(throwingPainter, width = 20, height = 20, density = 1f)
+        val rendered = renderPainterToBitmap(throwingPainter, width = 20, height = 20, density = 1f)
+        assertEquals(0, AndroidColor.alpha(rendered.getPixel(10, 10)))
         shouldThrow = false
         // Resize to trigger a fresh render onto the same cached offscreen Canvas.
         renderPainterToBitmap(throwingPainter, width = 16, height = 16, density = 1f)
