@@ -376,7 +376,7 @@ class AndroidSvgPainterTest {
 
     @Test
     fun drawTimeRuntimeExceptionDegradesToBlankAndRestoresCanvasSaveDepth() {
-        // AndroidSVG 1.4 parses stop-color="currentColor" successfully but throws
+        // AndroidSVG parses stop-color="currentColor" successfully but throws
         // ClassCastException during renderToCanvas.
         val currentColorGradientSvg =
             """

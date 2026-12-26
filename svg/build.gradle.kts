@@ -21,6 +21,7 @@ kotlin {
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
+        withJava()
         withHostTest { isIncludeAndroidResources = true }
 
         compilerOptions { jvmTarget.set(JvmTarget.JVM_11) }
@@ -48,7 +49,6 @@ kotlin {
     }
 
     sourceSets {
-        androidMain.dependencies { implementation(libs.android.svg) }
         commonMain.dependencies {
             implementation(libs.compose.foundation)
             api(libs.compose.ui)

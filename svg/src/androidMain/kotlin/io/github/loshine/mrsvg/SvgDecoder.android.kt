@@ -2,8 +2,8 @@ package io.github.loshine.mrsvg
 
 import android.graphics.Canvas
 import androidx.compose.ui.geometry.Size
-import com.caverock.androidsvg.RenderOptions
-import com.caverock.androidsvg.SVG
+import io.github.loshine.mrsvg.internal.androidsvg.RenderOptions
+import io.github.loshine.mrsvg.internal.androidsvg.SVG
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
@@ -71,7 +71,7 @@ private constructor(
         val viewport = Size(width, height)
         val options = RenderOptions().viewPort(0f, 0f, width, height)
 
-        // AndroidSVG 1.4 mutates and retains computed element bounding boxes on its parsed DOM
+        // AndroidSVG mutates and retains computed element bounding boxes on its parsed DOM
         // tree during rendering. Re-parse from rawBytes when the logical viewport size changes so
         // percentage/objectBoundingBox geometry never reuses stale bounding boxes from a prior
         // size; identical viewport renders reuse the parsed DOM under renderLock.
