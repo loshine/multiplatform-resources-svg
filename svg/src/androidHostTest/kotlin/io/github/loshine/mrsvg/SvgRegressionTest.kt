@@ -23,6 +23,24 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun switchKeepsConditionsTransformsAndStyleInAnyAttributeOrder() {
+        val bitmap =
+            render(
+                """
+                <g transform="translate(10 0)" fill="red">
+                    <switch>
+                        <rect width="100" requiredExtensions="unsupported" height="100"/>
+                        <rect style="fill:blue" width="20" height="20" transform="translate(20 0)"/>
+                    </switch>
+                </g>
+                """,
+            )
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(15, 10))
+        assertEquals(Color.BLUE, bitmap.getPixel(35, 10))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(55, 10))
+    }
+
+    @Test
     fun pointListsKeepCoordinatePairsAcrossBufferGrowth() {
         fun parse(points: String): FloatArray {
             val xml =

@@ -844,7 +844,7 @@ internal class SVGParserImpl(
         }
     }
 
-    private fun Attributes.getTrimmedValue(index: Int): String = getValue(index).trim { it <= ' ' }
+    private fun Attributes.getTrimmedValue(index: Int): String = getValue(index).javaTrim()
 
     /** Whether an attribute that is called 'href' is an SVG 2 or an XLink one */
     private fun Attributes.isHref(index: Int): Boolean =
@@ -1236,9 +1236,22 @@ internal class SVGParserImpl(
     /** Parses the attributes that the element has because of its type. */
     private fun parseCommonAttributes(obj: SvgElementBase, attributes: Attributes) {
         parseAttributesCore(obj, attributes)
-        if (obj !is SVGBase.View) parseAttributesStyle(obj, attributes)
-        if (obj is HasTransform) parseAttributesTransform(obj, attributes)
-        if (obj is SvgElement && obj !is SVGBase.Defs) parseAttributesConditional(obj, attributes)
+        for (i in 0..<attributes.length) {
+            val name = attributes.getLocalName(i)
+            val attribute = SVGAttr.fromString(name)
+            val rawValue = attributes.getValue(i)
+            val value = rawValue.javaTrim()
+            if (obj !is SVGBase.View && value.isNotEmpty()) {
+                parseStyleAttribute(obj, attribute, name, value)
+            }
+            if (attribute == SVGAttr.transform && obj is HasTransform) {
+                // Keep the original, untrimmed value for error messages.
+                obj.transform = parseTransformList(rawValue)
+            }
+            if (obj is SvgElement && obj !is SVGBase.Defs) {
+                parseConditionalAttribute(obj, attribute, value)
+            }
+        }
         if (obj is SvgViewBoxContainer) parseAttributesViewBox(obj, attributes)
     }
 
@@ -1264,25 +1277,22 @@ internal class SVGParserImpl(
         }
     }
 
-    /** Parse the style attributes for an element. */
-    private fun parseAttributesStyle(obj: SvgElementBase, attributes: Attributes) =
-        attributes.forEachAttribute { attribute, value, i ->
-            when {
-                value.isEmpty() -> {} // Empty attribute. Ignore it.
-                attribute == SVGAttr.style -> parseStyle(obj, value)
-                attribute == SVGAttr.`class` ->
-                    obj.classNames = CSSParser.parseClassAttribute(value)
-                obj is SVGBase.GraphicsElement && attribute.isNonStyleGraphicsAttribute() -> {}
-                else -> {
-                    val style = obj.baseStyle ?: Style().also { obj.baseStyle = it }
-                    style.processStyleProperty(
-                        attributes.getLocalName(i),
-                        value,
-                        isFromAttribute = true,
-                    )
-                }
+    private fun parseStyleAttribute(
+        obj: SvgElementBase,
+        attribute: SVGAttr,
+        name: String,
+        value: String,
+    ) {
+        when {
+            attribute == SVGAttr.style -> parseStyle(obj, value)
+            attribute == SVGAttr.`class` -> obj.classNames = CSSParser.parseClassAttribute(value)
+            obj is SVGBase.GraphicsElement && attribute.isNonStyleGraphicsAttribute() -> {}
+            else -> {
+                val style = obj.baseStyle ?: Style().also { obj.baseStyle = it }
+                style.processStyleProperty(name, value, isFromAttribute = true)
             }
         }
+    }
 
     /** Avoid allocating a Style for shapes that only specify geometry and inherit their paint. */
     private fun SVGAttr.isNonStyleGraphicsAttribute(): Boolean =
@@ -1309,20 +1319,18 @@ internal class SVGParserImpl(
         }
 
     /** Parse the attributes that a <switch> element looks at. */
-    private fun parseAttributesConditional(obj: SvgElement, attributes: Attributes) =
-        attributes.forEachAttribute { attribute, value, _ ->
-            when (attribute) {
-                SVGAttr.requiredFeatures -> obj.requiredFeatures = parseRequiredFeatures(value)
-                SVGAttr.requiredExtensions -> obj.requiredExtensions = value
-                SVGAttr.systemLanguage if obj !is SvgConditionalContainer ->
-                    obj.systemLanguage = parseSystemLanguage(value)
-                SVGAttr.requiredFormats ->
-                    obj.requiredFormats = TextScanner(value).remainingTokens().toSet()
-                SVGAttr.requiredFonts ->
-                    obj.requiredFonts = parseFontFamily(value).orEmpty().toSet()
-                else -> {}
-            }
+    private fun parseConditionalAttribute(obj: SvgElement, attribute: SVGAttr, value: String) {
+        when (attribute) {
+            SVGAttr.requiredFeatures -> obj.requiredFeatures = parseRequiredFeatures(value)
+            SVGAttr.requiredExtensions -> obj.requiredExtensions = value
+            SVGAttr.systemLanguage if obj !is SvgConditionalContainer ->
+                obj.systemLanguage = parseSystemLanguage(value)
+            SVGAttr.requiredFormats ->
+                obj.requiredFormats = TextScanner(value).remainingTokens().toSet()
+            SVGAttr.requiredFonts -> obj.requiredFonts = parseFontFamily(value).orEmpty().toSet()
+            else -> {}
         }
+    }
 
     private fun parseAttributesViewBox(obj: SvgViewBoxContainer, attributes: Attributes) =
         attributes.forEachAttribute { attribute, value, _ ->
@@ -1331,14 +1339,6 @@ internal class SVGParserImpl(
                 SVGAttr.preserveAspectRatio ->
                     obj.preserveAspectRatio = PreserveAspectRatio.of(value)
                 else -> {}
-            }
-        }
-
-    private fun parseAttributesTransform(obj: HasTransform, attributes: Attributes) =
-        attributes.forEachAttribute { attribute, _, i ->
-            // The error messages contain the original value
-            if (attribute == SVGAttr.transform) {
-                obj.transform = parseTransformList(attributes.getValue(i))
             }
         }
 
