@@ -18,6 +18,8 @@ package io.github.loshine.mrsvg.internal.androidsvg.utils
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.RectF
+import androidx.annotation.IntDef
+import androidx.annotation.StringDef
 import io.github.loshine.mrsvg.internal.androidsvg.PreserveAspectRatio
 import io.github.loshine.mrsvg.internal.androidsvg.RenderOptions
 import io.github.loshine.mrsvg.internal.androidsvg.SVGExternalFileResolver
@@ -50,23 +52,54 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
     /** Cache of [getElementById], including the ids that were not found. */
     private val idToElementMap = HashMap<String, SvgElementBase?>()
 
-    /** The names are the ones used in SVG, except for [percent]. */
-    enum class Unit {
-        px,
-        em,
-        ex,
-        `in`,
-        cm,
-        mm,
-        pt,
-        pc,
-        percent,
+    /** The names are the ones used in SVG, except for [Unit.PERCENT]. */
+    @IntDef(Unit.PX, Unit.EM, Unit.EX, Unit.IN, Unit.CM, Unit.MM, Unit.PT, Unit.PC, Unit.PERCENT)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Unit {
+        companion object {
+            const val PX = 0
+            const val EM = 1
+            const val EX = 2
+            const val IN = 3
+            const val CM = 4
+            const val MM = 5
+            const val PT = 6
+            const val PC = 7
+            const val PERCENT = 8
+
+            @Unit
+            fun fromString(value: String): Int? =
+                when (value) {
+                    "px" -> PX
+                    "em" -> EM
+                    "ex" -> EX
+                    "in" -> IN
+                    "cm" -> CM
+                    "mm" -> MM
+                    "pt" -> PT
+                    "pc" -> PC
+                    else -> null
+                }
+        }
     }
 
-    enum class GradientSpread {
-        pad,
-        reflect,
-        repeat,
+    @StringDef(GradientSpread.PAD, GradientSpread.REFLECT, GradientSpread.REPEAT)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class GradientSpread {
+        companion object {
+            const val PAD = "pad"
+            const val REFLECT = "reflect"
+            const val REPEAT = "repeat"
+
+            @GradientSpread
+            fun fromString(value: String): String? =
+                when (value) {
+                    PAD,
+                    REFLECT,
+                    REPEAT -> value
+                    else -> null
+                }
+        }
     }
 
     fun renderToCanvas(canvas: Canvas, renderOptions: RenderOptions) {
@@ -88,12 +121,6 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
     val documentDescription: String
         get() = requiredRoot.let { desc }
 
-    val documentWidth: Float
-        get() = documentDimensions?.width ?: -1f
-
-    val documentHeight: Float
-        get() = documentDimensions?.height ?: -1f
-
     val documentViewBox: RectF?
         get() = requiredRoot.viewBox?.toRectF()
 
@@ -103,20 +130,15 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
             requiredRoot.preserveAspectRatio = value
         }
 
-    fun setDocumentWidth(value: String) {
-        requiredRoot.width = SVGParserImpl.parseLength(value)
-    }
-
-    fun setDocumentHeight(value: String) {
-        requiredRoot.height = SVGParserImpl.parseLength(value)
-    }
-
-    fun setDocumentViewBox(minX: Float, minY: Float, width: Float, height: Float) {
-        requiredRoot.viewBox = Box(minX, minY, width, height)
+    fun normalizeToViewport(dimensions: Box) {
+        val root = requiredRoot
+        if (root.viewBox == null) root.viewBox = dimensions
+        root.width = Length.PERCENT_100
+        root.height = Length.PERCENT_100
     }
 
     /** The size in pixels, or null if it is missing, zero, or relative to something unknown. */
-    private val documentDimensions: Box?
+    val documentDimensions: Box?
         get() {
             val root = requiredRoot
             val width = root.width?.takeIf { it.isAbsolute } ?: return null
@@ -137,7 +159,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
         }
 
     private val Length.isAbsolute: Boolean
-        get() = !isZero && unit != Unit.percent && unit != Unit.em && unit != Unit.ex
+        get() = !isZero && unit != Unit.PERCENT && unit != Unit.EM && unit != Unit.EX
 
     // ===============================================================================
     // Looking up elements
@@ -227,7 +249,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
 
     class PaintReference(val href: String, val fallback: SvgPaint?) : SvgPaint
 
-    class Length(val value: Float, val unit: Unit = Unit.px) {
+    class Length(val value: Float, @Unit val unit: Int = Unit.PX) {
         val isZero: Boolean
             get() = value == 0f
 
@@ -237,22 +259,22 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
         /** Convert length to user units for a horizontally-related context. */
         fun floatValueX(renderer: SVGAndroidRenderer): Float =
             when (unit) {
-                Unit.em -> value * renderer.currentFontSize
-                Unit.ex -> value * renderer.currentFontXHeight
-                Unit.percent -> percentOf(renderer) { it.width }
+                Unit.EM -> value * renderer.currentFontSize
+                Unit.EX -> value * renderer.currentFontXHeight
+                Unit.PERCENT -> percentOf(renderer) { it.width }
                 else -> floatValue(renderer.dpi)
             }
 
         /** Convert length to user units for a vertically-related context. */
         fun floatValueY(renderer: SVGAndroidRenderer): Float =
-            if (unit == Unit.percent) percentOf(renderer) { it.height } else floatValueX(renderer)
+            if (unit == Unit.PERCENT) percentOf(renderer) { it.height } else floatValueX(renderer)
 
         /**
          * Convert length to user units for a context that is not orientation specific. For example,
          * stroke width.
          */
         fun floatValue(renderer: SVGAndroidRenderer): Float =
-            if (unit == Unit.percent) {
+            if (unit == Unit.PERCENT) {
                 percentOf(renderer) {
                     val w = it.width
                     val h = it.height
@@ -268,7 +290,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
          * percentage values, use the given 'max' parameter to represent the 100% value.
          */
         fun floatValue(renderer: SVGAndroidRenderer, max: Float): Float =
-            if (unit == Unit.percent) value * max / 100f else floatValueX(renderer)
+            if (unit == Unit.PERCENT) value * max / 100f else floatValueX(renderer)
 
         /**
          * For situations (like calculating the initial viewport) when we can only rely on physical
@@ -276,15 +298,12 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
          */
         fun floatValue(dpi: Float): Float =
             when (unit) {
-                Unit.`in` -> value * dpi
-                Unit.cm -> value * dpi / 2.54f
-                Unit.mm -> value * dpi / 25.4f
-                Unit.pt -> value * dpi / 72f
-                Unit.pc -> value * dpi / 6f
-                Unit.px,
-                Unit.em,
-                Unit.ex,
-                Unit.percent -> value
+                Unit.IN -> value * dpi
+                Unit.CM -> value * dpi / 2.54f
+                Unit.MM -> value * dpi / 25.4f
+                Unit.PT -> value * dpi / 72f
+                Unit.PC -> value * dpi / 6f
+                else -> value
             }
 
         private inline fun percentOf(renderer: SVGAndroidRenderer, size: (Box) -> Float): Float {
@@ -297,7 +316,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
             private const val SQRT2 = 1.414213562373095
 
             val ZERO = Length(0f)
-            val PERCENT_100 = Length(100f, Unit.percent)
+            val PERCENT_100 = Length(100f, Unit.PERCENT)
         }
     }
 
@@ -532,7 +551,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
 
         var gradientUnitsAreUser: Boolean? = null
         var gradientTransform: Matrix? = null
-        var spreadMethod: GradientSpread? = null
+        @field:GradientSpread var spreadMethod: String? = null
         var href: String? = null
 
         override fun addChild(elem: SvgObject) {

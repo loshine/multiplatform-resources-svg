@@ -15,6 +15,7 @@
 */
 package io.github.loshine.mrsvg.internal.androidsvg
 
+import androidx.annotation.StringDef
 import io.github.loshine.mrsvg.internal.androidsvg.utils.TextScanner
 
 /**
@@ -28,9 +29,12 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.TextScanner
  * ```
  *
  * @property alignment null if the document should be drawn at its natural position and scale
- * @property scale null is treated like [Scale.meet]
+ * @property scale null is treated like [Scale.MEET]
  */
-internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Scale?) {
+internal data class PreserveAspectRatio(
+    @Alignment val alignment: String?,
+    @Scale val scale: String?,
+) {
     /**
      * Determines how the document is to be positioned relative to the viewport (normally the
      * canvas).
@@ -38,41 +42,96 @@ internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Sc
      * For the value `none`, the document is stretched to fit the viewport dimensions. For all other
      * values, the aspect ratio of the document is kept the same but the document is scaled to fit
      * the viewport. The names are the keywords of the SVG attribute.
-     *
-     * @property x the part of the unused space that is to the left of the document
-     * @property y the part of the unused space that is above the document
      */
-    enum class Alignment(val x: Float = 0f, val y: Float = 0f) {
-        /** The document is stretched to fit the viewport, [Scale] is ignored. */
-        none,
-        xMinYMin,
-        xMidYMin(x = 0.5f),
-        xMaxYMin(x = 1f),
-        xMinYMid(y = 0.5f),
-        xMidYMid(x = 0.5f, y = 0.5f),
-        xMaxYMid(x = 1f, y = 0.5f),
-        xMinYMax(y = 1f),
-        xMidYMax(x = 0.5f, y = 1f),
-        xMaxYMax(x = 1f, y = 1f),
+    @StringDef(
+        Alignment.NONE,
+        Alignment.X_MIN_Y_MIN,
+        Alignment.X_MID_Y_MIN,
+        Alignment.X_MAX_Y_MIN,
+        Alignment.X_MIN_Y_MID,
+        Alignment.X_MID_Y_MID,
+        Alignment.X_MAX_Y_MID,
+        Alignment.X_MIN_Y_MAX,
+        Alignment.X_MID_Y_MAX,
+        Alignment.X_MAX_Y_MAX,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Alignment {
+        companion object {
+            const val NONE = "none"
+            const val X_MIN_Y_MIN = "xMinYMin"
+            const val X_MID_Y_MIN = "xMidYMin"
+            const val X_MAX_Y_MIN = "xMaxYMin"
+            const val X_MIN_Y_MID = "xMinYMid"
+            const val X_MID_Y_MID = "xMidYMid"
+            const val X_MAX_Y_MID = "xMaxYMid"
+            const val X_MIN_Y_MAX = "xMinYMax"
+            const val X_MID_Y_MAX = "xMidYMax"
+            const val X_MAX_Y_MAX = "xMaxYMax"
+
+            @Alignment
+            fun fromString(value: String?): String? =
+                when (value) {
+                    NONE,
+                    X_MIN_Y_MIN,
+                    X_MID_Y_MIN,
+                    X_MAX_Y_MIN,
+                    X_MIN_Y_MID,
+                    X_MID_Y_MID,
+                    X_MAX_Y_MID,
+                    X_MIN_Y_MAX,
+                    X_MID_Y_MAX,
+                    X_MAX_Y_MAX -> value
+                    else -> null
+                }
+        }
     }
 
     /**
      * Determine whether the scaled document fills the viewport entirely or is scaled to fill the
      * viewport without overflowing.
      */
-    enum class Scale {
-        /**
-         * The document is scaled so that it is as large as possible without overflowing the
-         * viewport. There may be blank areas on one or more sides of the document.
-         */
-        meet,
+    @StringDef(Scale.MEET, Scale.SLICE)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Scale {
+        companion object {
+            const val MEET = "meet"
+            const val SLICE = "slice"
 
-        /**
-         * The document is scaled so that entirely fills the viewport. That means that some of the
-         * document may fall outside the viewport and will not be rendered.
-         */
-        slice,
+            @Scale
+            fun fromString(value: String?): String? =
+                when (value) {
+                    MEET,
+                    SLICE -> value
+                    else -> null
+                }
+        }
     }
+
+    /** Fraction of unused viewport space before the image on each axis. */
+    val x: Float
+        get() =
+            when (alignment) {
+                Alignment.X_MID_Y_MIN,
+                Alignment.X_MID_Y_MID,
+                Alignment.X_MID_Y_MAX -> 0.5f
+                Alignment.X_MAX_Y_MIN,
+                Alignment.X_MAX_Y_MID,
+                Alignment.X_MAX_Y_MAX -> 1f
+                else -> 0f
+            }
+
+    val y: Float
+        get() =
+            when (alignment) {
+                Alignment.X_MIN_Y_MID,
+                Alignment.X_MID_Y_MID,
+                Alignment.X_MAX_Y_MID -> 0.5f
+                Alignment.X_MIN_Y_MAX,
+                Alignment.X_MID_Y_MAX,
+                Alignment.X_MAX_Y_MAX -> 1f
+                else -> 0f
+            }
 
     override fun toString(): String = "$alignment $scale"
 
@@ -82,7 +141,7 @@ internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Sc
          *
          * Equivalent to `preserveAspectRatio="none"` in an SVG.
          */
-        val STRETCH = PreserveAspectRatio(Alignment.none, null)
+        val STRETCH = PreserveAspectRatio(Alignment.NONE, null)
 
         /**
          * Keep the document's aspect ratio, but scale it so that it fits neatly inside the
@@ -93,7 +152,7 @@ internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Sc
          *
          * Equivalent to `preserveAspectRatio="xMidYMid meet"` in an SVG.
          */
-        val LETTERBOX = PreserveAspectRatio(Alignment.xMidYMid, Scale.meet)
+        val LETTERBOX = PreserveAspectRatio(Alignment.X_MID_Y_MID, Scale.MEET)
 
         /**
          * Parse the given SVG `preserveAspectRatio` attribute value.
@@ -108,7 +167,7 @@ internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Sc
                 scan.skipWhitespace()
                 word = scan.nextToken()
             }
-            val alignment = Alignment.entries.find { it.name == word }
+            val alignment = Alignment.fromString(word)
 
             scan.skipWhitespace()
             val scale =
@@ -116,7 +175,7 @@ internal data class PreserveAspectRatio(val alignment: Alignment?, val scale: Sc
                     null
                 } else {
                     val meetOrSlice = scan.nextToken()
-                    requireNotNull(Scale.entries.find { it.name == meetOrSlice }) {
+                    requireNotNull(Scale.fromString(meetOrSlice)) {
                         "Invalid preserveAspectRatio definition: $value"
                     }
                 }

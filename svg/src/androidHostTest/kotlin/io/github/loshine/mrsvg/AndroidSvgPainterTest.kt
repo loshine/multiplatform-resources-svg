@@ -29,9 +29,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.InternalResourceApi
-import org.jetbrains.compose.resources.ResourceItem
 import org.jetbrains.compose.resources.getSystemResourceEnvironment
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -68,6 +66,21 @@ class AndroidSvgPainterTest {
     }
 
     @Test
+    fun physicalWidthUsesViewBoxToInferHeightAndKeepsUserCoordinates() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="1in" viewBox="0 0 2 1">
+                <rect x="1" width="1" height="1" fill="red"/>
+            </svg>
+        """
+        val doc = AndroidSvgDecoder.decode(xml.toByteArray())
+        assertEquals(Size(96f, 48f), doc.defaultSizePx)
+        val rendered = renderPainterToBitmap(AndroidSvgPainter(doc, Density(1f)), 192, 96, 1f)
+        assertEquals(AndroidColor.TRANSPARENT, rendered.getPixel(48, 48))
+        assertEquals(AndroidColor.RED, rendered.getPixel(144, 48))
+    }
+
+    @Test
     fun noViewBoxSvgDoesNotShrinkOnHighDensityScreen() {
         val svgXml =
             """
@@ -84,7 +97,7 @@ class AndroidSvgPainterTest {
         val painter3x = AndroidSvgPainter(doc, Density(3f))
         assertEquals(Size(300f, 150f), painter3x.intrinsicSize)
 
-        // Previously, setDocumentViewBox used density-multiplied dimensions, shrinking the SVG
+        // Previously, the synthesized viewBox used density-multiplied dimensions, shrinking the SVG
         // to the top-left 1/3 (100x50) and leaving (280, 140) transparent.
         val rendered = renderPainterToBitmap(painter3x, width = 300, height = 150, density = 3f)
         assertEquals(AndroidColor.GREEN, rendered.getPixel(10, 10))
@@ -504,6 +517,73 @@ class AndroidSvgPainterTest {
     }
 
     @Test
+    fun failedCappedDrawStaysBlankUntilLogicalSizeChanges() {
+        var renders = 0
+        val document =
+            object : SvgDocument {
+                override val defaultSizePx = Size(20f, 20f)
+
+                override fun renderToCanvas(
+                    canvas: android.graphics.Canvas,
+                    width: Float,
+                    height: Float,
+                ) {
+                    renders++
+                    canvas.drawColor(AndroidColor.RED)
+                    if (width == 40f) error("Cannot render at this size")
+                }
+            }
+        val painter = AndroidSvgPainter(document, Density(1f), maxBitmapEdge = 20)
+        fun draw(size: Int) =
+            renderPainterToBitmap(painter, size, size, 1f).getPixel(size - 2, size - 2)
+
+        assertEquals(AndroidColor.RED, draw(20))
+        val backing = assertNotNull(painter.drawCache.cachedImage)
+        assertEquals(AndroidColor.TRANSPARENT, draw(40))
+        assertEquals(AndroidColor.TRANSPARENT, draw(40))
+        assertEquals(2, renders)
+        assertEquals(AndroidColor.RED, draw(60))
+        assertEquals(AndroidColor.RED, draw(20))
+        assertEquals(4, renders)
+        assertSame(backing, painter.drawCache.cachedImage)
+    }
+
+    @Test
+    fun fractionalViewportChangesInvalidateTheSameRoundedBitmapSize() {
+        val sizes = mutableListOf<Size>()
+        val document =
+            object : SvgDocument {
+                override val defaultSizePx = Size(10f, 10f)
+
+                override fun renderToCanvas(
+                    canvas: android.graphics.Canvas,
+                    width: Float,
+                    height: Float,
+                ) {
+                    sizes.add(Size(width, height))
+                }
+            }
+        val painter = AndroidSvgPainter(document, Density(1f))
+        val first = Size(9.25f, 10f)
+        val second = Size(9.75f, 10f)
+        CanvasDrawScope().draw(
+            Density(1f),
+            LayoutDirection.Ltr,
+            Canvas(ImageBitmap(10, 10)),
+            Size(10f, 10f),
+        ) {
+            with(painter) {
+                draw(first)
+                draw(first, alpha = 0.5f)
+                draw(second)
+                draw(second, colorFilter = ColorFilter.tint(Color.Red))
+            }
+        }
+        assertEquals(listOf(first, second), sizes)
+        assertEquals(IntSize(10, 10), painter.drawCache.cachedSize)
+    }
+
+    @Test
     fun cappedBitmapDownsamplingPreservesNonScalingStrokeWidth() {
         val svgXml =
             """
@@ -850,32 +930,8 @@ class AndroidSvgPainterTest {
     @Test
     fun resourceIdentityKeyPreventsCrossModuleIdCollision() = runTest {
         val env = getSystemResourceEnvironment()
-        val moduleAResource =
-            DrawableResource(
-                id = "drawable:icon",
-                items =
-                    setOf(
-                        ResourceItem(
-                            emptySet(),
-                            "composeResources/moduleA/drawable/icon.svg",
-                            -1,
-                            -1,
-                        ),
-                    ),
-            )
-        val moduleBResource =
-            DrawableResource(
-                id = "drawable:icon",
-                items =
-                    setOf(
-                        ResourceItem(
-                            emptySet(),
-                            "composeResources/moduleB/drawable/icon.svg",
-                            -1,
-                            -1,
-                        ),
-                    ),
-            )
+        val moduleAResource = testDrawable("moduleA")
+        val moduleBResource = testDrawable("moduleB")
 
         assertEquals(moduleAResource, moduleBResource)
 

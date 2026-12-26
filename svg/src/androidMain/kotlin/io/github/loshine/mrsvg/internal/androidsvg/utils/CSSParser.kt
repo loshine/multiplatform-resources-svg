@@ -16,6 +16,8 @@
 package io.github.loshine.mrsvg.internal.androidsvg.utils
 
 import android.util.Log
+import androidx.annotation.IntDef
+import androidx.annotation.StringDef
 import io.github.loshine.mrsvg.internal.androidsvg.SVGExternalFileResolver
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.SvgElementBase
 
@@ -26,66 +28,153 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.SvgElementBase
  * @param source Where these rules came from (Parser or RenderOptions)
  */
 internal class CSSParser(
-    private val source: Source,
+    @Source private val source: Int,
     private val externalFileResolver: SVGExternalFileResolver? = null,
 ) {
     private var inMediaRule = false
 
     /** The names are the ones used in CSS. All but all, print, screen and speech are deprecated. */
-    enum class MediaType {
-        all,
-        aural,
-        braille,
-        embossed,
-        handheld,
-        print,
-        projection,
-        screen,
-        speech,
-        tty,
-        tv,
-    }
-
-    enum class Combinator {
-        DESCENDANT, // E F
-        CHILD, // E > F
-        FOLLOWS, // E + F
-    }
-
-    /** Supported pseudo classes. The names are the ones used in CSS, with '_' instead of '-'. */
-    enum class PseudoClassIdents {
-        target,
-        root,
-        nth_child,
-        nth_last_child,
-        nth_of_type,
-        nth_last_of_type,
-        first_child,
-        last_child,
-        first_of_type,
-        last_of_type,
-        only_child,
-        only_of_type,
-        empty,
-        not,
-
-        // Others from Selectors 3 (and earlier)
-        // Supported but always fail to match.
-        lang, // might support later
-        link,
-        visited,
-        hover,
-        active,
-        focus,
-        enabled,
-        disabled,
-        checked,
-        indeterminate;
-
+    @StringDef(
+        MediaType.ALL,
+        MediaType.AURAL,
+        MediaType.BRAILLE,
+        MediaType.EMBOSSED,
+        MediaType.HANDHELD,
+        MediaType.PRINT,
+        MediaType.PROJECTION,
+        MediaType.SCREEN,
+        MediaType.SPEECH,
+        MediaType.TTY,
+        MediaType.TV,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class MediaType {
         companion object {
-            private val byName = entries.associateBy { it.name.replace('_', '-') }
+            const val ALL = "all"
+            const val AURAL = "aural"
+            const val BRAILLE = "braille"
+            const val EMBOSSED = "embossed"
+            const val HANDHELD = "handheld"
+            const val PRINT = "print"
+            const val PROJECTION = "projection"
+            const val SCREEN = "screen"
+            const val SPEECH = "speech"
+            const val TTY = "tty"
+            const val TV = "tv"
 
-            fun fromString(name: String): PseudoClassIdents? = byName[name]
+            @MediaType
+            fun fromString(value: String): String? =
+                when (value) {
+                    ALL,
+                    AURAL,
+                    BRAILLE,
+                    EMBOSSED,
+                    HANDHELD,
+                    PRINT,
+                    PROJECTION,
+                    SCREEN,
+                    SPEECH,
+                    TTY,
+                    TV -> value
+                    else -> null
+                }
+        }
+    }
+
+    @IntDef(Combinator.DESCENDANT, Combinator.CHILD, Combinator.FOLLOWS)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Combinator {
+        companion object {
+            const val DESCENDANT = 0
+            const val CHILD = 1
+            const val FOLLOWS = 2
+        }
+    }
+
+    /** Supported pseudo classes. The values use CSS spelling. */
+    @StringDef(
+        PseudoClassIdents.TARGET,
+        PseudoClassIdents.ROOT,
+        PseudoClassIdents.NTH_CHILD,
+        PseudoClassIdents.NTH_LAST_CHILD,
+        PseudoClassIdents.NTH_OF_TYPE,
+        PseudoClassIdents.NTH_LAST_OF_TYPE,
+        PseudoClassIdents.FIRST_CHILD,
+        PseudoClassIdents.LAST_CHILD,
+        PseudoClassIdents.FIRST_OF_TYPE,
+        PseudoClassIdents.LAST_OF_TYPE,
+        PseudoClassIdents.ONLY_CHILD,
+        PseudoClassIdents.ONLY_OF_TYPE,
+        PseudoClassIdents.EMPTY,
+        PseudoClassIdents.NOT,
+        PseudoClassIdents.LANG,
+        PseudoClassIdents.LINK,
+        PseudoClassIdents.VISITED,
+        PseudoClassIdents.HOVER,
+        PseudoClassIdents.ACTIVE,
+        PseudoClassIdents.FOCUS,
+        PseudoClassIdents.ENABLED,
+        PseudoClassIdents.DISABLED,
+        PseudoClassIdents.CHECKED,
+        PseudoClassIdents.INDETERMINATE,
+    )
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class PseudoClassIdents {
+        companion object {
+            const val TARGET = "target"
+            const val ROOT = "root"
+            const val NTH_CHILD = "nth-child"
+            const val NTH_LAST_CHILD = "nth-last-child"
+            const val NTH_OF_TYPE = "nth-of-type"
+            const val NTH_LAST_OF_TYPE = "nth-last-of-type"
+            const val FIRST_CHILD = "first-child"
+            const val LAST_CHILD = "last-child"
+            const val FIRST_OF_TYPE = "first-of-type"
+            const val LAST_OF_TYPE = "last-of-type"
+            const val ONLY_CHILD = "only-child"
+            const val ONLY_OF_TYPE = "only-of-type"
+            const val EMPTY = "empty"
+            const val NOT = "not"
+            const val LANG = "lang"
+            const val LINK = "link"
+            const val VISITED = "visited"
+            const val HOVER = "hover"
+            const val ACTIVE = "active"
+            const val FOCUS = "focus"
+            const val ENABLED = "enabled"
+            const val DISABLED = "disabled"
+            const val CHECKED = "checked"
+            const val INDETERMINATE = "indeterminate"
+
+            @PseudoClassIdents
+            fun fromString(value: String): String? =
+                when (value) {
+                    TARGET,
+                    ROOT,
+                    NTH_CHILD,
+                    NTH_LAST_CHILD,
+                    NTH_OF_TYPE,
+                    NTH_LAST_OF_TYPE,
+                    FIRST_CHILD,
+                    LAST_CHILD,
+                    FIRST_OF_TYPE,
+                    LAST_OF_TYPE,
+                    ONLY_CHILD,
+                    ONLY_OF_TYPE,
+                    EMPTY,
+                    NOT,
+                    LANG,
+                    LINK,
+                    VISITED,
+                    HOVER,
+                    ACTIVE,
+                    FOCUS,
+                    ENABLED,
+                    DISABLED,
+                    CHECKED,
+                    INDETERMINATE -> value
+                    else -> null
+                }
         }
     }
 
@@ -93,7 +182,7 @@ internal class CSSParser(
     class Attrib(val name: String, val value: String?)
 
     /** @property tag null means "*" */
-    class SimpleSelector(val combinator: Combinator, val tag: String?) {
+    class SimpleSelector(@Combinator val combinator: Int, val tag: String?) {
         val attribs: List<Attrib>
             field = mutableListOf()
 
@@ -126,17 +215,21 @@ internal class CSSParser(
         fun addAll(other: Ruleset) = other.rules.forEach(::add)
 
         /** Remove all rules that were added from a given Source. */
-        fun removeFromSource(source: Source) {
+        fun removeFromSource(@Source source: Int) {
             rules.removeAll { it.source == source }
         }
     }
 
-    enum class Source {
-        Document,
-        RenderOptions,
+    @IntDef(Source.DOCUMENT, Source.RENDER_OPTIONS)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class Source {
+        companion object {
+            const val DOCUMENT = 0
+            const val RENDER_OPTIONS = 1
+        }
     }
 
-    class Rule(val selector: Selector, val style: Style, val source: Source)
+    class Rule(val selector: Selector, val style: Style, @Source val source: Int)
 
     class Selector {
         val simpleSelectors: List<SimpleSelector>
@@ -292,7 +385,7 @@ internal class CSSParser(
             }
             scan.consume(';')
             // TODO: support CSS only values such as "inherit"
-            style.processStyleProperty(propertyName, propertyValue, isFromAttribute = false)
+            style.processStyleProperty(SVGAttr.fromString(propertyName), propertyValue)
             scan.skipWhitespace()
         } while (!scan.empty() && !scan.consume('}'))
         return style
@@ -414,14 +507,14 @@ internal class CSSParser(
         }
 
         /** Matches everything if there is no specific media specified. */
-        private fun mediaMatches(mediaList: List<MediaType>): Boolean =
-            mediaList.isEmpty() || MediaType.all in mediaList || MediaType.screen in mediaList
+        private fun mediaMatches(mediaList: List<String>): Boolean =
+            mediaList.isEmpty() || MediaType.ALL in mediaList || MediaType.SCREEN in mediaList
 
         /** Ignores invalid media types. */
-        private fun parseMediaList(scan: CSSTextScanner): List<MediaType> = buildList {
+        private fun parseMediaList(scan: CSSTextScanner): List<String> = buildList {
             while (!scan.empty()) {
                 val type = scan.nextWord() ?: break
-                MediaType.entries.find { it.name == type }?.let(::add)
+                MediaType.fromString(type)?.let(::add)
                 // If there is a comma, keep looping, otherwise break
                 if (!scan.skipCommaWhitespace()) break
             }
@@ -490,6 +583,7 @@ internal class CSSParser(
                             sibling,
                         )
                 }
+                else -> false
             }
         }
 

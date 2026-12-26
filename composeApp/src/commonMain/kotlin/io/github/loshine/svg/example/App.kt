@@ -1,7 +1,6 @@
 package io.github.loshine.svg.example
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.loshine.mrsvg.rememberSvgPainter
+import io.github.loshine.mrsvg.SvgImage
 import kotlinproject.composeapp.generated.resources.Res
 import kotlinproject.composeapp.generated.resources.compose_multiplatform
 
@@ -36,13 +35,13 @@ fun App() {
         ) {
             Button(onClick = { showContent = !showContent }) { Text("Click me!") }
             AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
+                val platform = remember { platformName() }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Image(rememberSvgPainter(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
+                    SvgImage(Res.drawable.compose_multiplatform, contentDescription = null)
+                    Text("Compose: Hello, $platform!")
                 }
             }
         }

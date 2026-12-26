@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:allowBackup="false" android:testOnly="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="io.github.loshine.mrsvg.BenchmarkActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+    <instrumentation android:name="io.github.loshine.mrsvg.BenchmarkInstrumentation"
+        android:targetPackage="${applicationId}" />
+</manifest>

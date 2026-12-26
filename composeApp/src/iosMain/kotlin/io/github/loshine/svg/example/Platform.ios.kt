@@ -2,9 +2,5 @@ package io.github.loshine.svg.example
 
 import platform.UIKit.UIDevice
 
-class IOSPlatform : Platform {
-    override val name: String =
-        UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion
-}
-
-actual fun getPlatform(): Platform = IOSPlatform()
+internal actual fun platformName(): String =
+    with(UIDevice.currentDevice) { "${systemName()} $systemVersion" }

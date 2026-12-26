@@ -72,10 +72,10 @@ internal object FilterElements {
             return null
         }
 
-        fun length(name: String): SVGBase.Length? = string(name)?.let(SVGParserImpl::parseLength)
+        fun length(name: String): SVGBase.Length? = string(name)?.let(::parseLength)
 
         fun number(name: String, defaultValue: Float = 0f): Float =
-            string(name)?.let(SVGParserImpl::parseFloat) ?: defaultValue
+            string(name)?.let(::parseFloat) ?: defaultValue
 
         /** Returns an empty array if the attribute is missing */
         fun numbers(name: String): FloatArray {
@@ -154,7 +154,7 @@ internal object FilterElements {
         val subregionPixels: Rect,
         val style: Style,
     ) {
-        val linearRGB = style.colorInterpolationFilters == ColorInterpolation.linearRGB
+        val linearRGB = style.colorInterpolationFilters == ColorInterpolation.LINEAR_RGB
     }
 
     // ==============================================================================
@@ -552,7 +552,7 @@ internal object FilterElements {
         }
     }
 
-    class LightSource(tag: String, val type: LightType) : FilterElement(tag) {
+    class LightSource(tag: String, @LightType val type: Int) : FilterElement(tag) {
         // Distant lights
         private var azimuth = 0f
         private var elevation = 0f

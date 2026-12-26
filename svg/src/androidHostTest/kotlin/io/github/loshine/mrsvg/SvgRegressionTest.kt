@@ -14,12 +14,15 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Group
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
+import io.github.loshine.mrsvg.internal.androidsvg.utils.parseLength
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -29,6 +32,48 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun geometryAndGradientMetadataDoNotCreatePresentationStyles() {
+        val xml =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                <linearGradient id="g" gradientUnits="userSpaceOnUse" x2="24">
+                    <stop offset="0" stop-color="red"/>
+                </linearGradient>
+                <solidColor id="paint"/>
+                <rect width="24" height="24" fill="url(#g)"/>
+            </svg>
+        """
+        val doc = SVGParserImpl(false, null).parseStream(xml.byteInputStream())
+        assertNull(assertNotNull(doc.rootElement).baseStyle)
+        val gradient = assertNotNull(doc.getElementById("g"))
+        assertNull(gradient.baseStyle)
+        assertNotNull(assertNotNull(doc.getElementById("paint")).baseStyle)
+        val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+        AndroidSvgDecoder.decode(xml.toByteArray()).renderToCanvas(Canvas(bitmap), 24f, 24f)
+        assertEquals(Color.RED, bitmap.getPixel(12, 12))
+    }
+
+    @Test
+    fun stylesApplyAfterMetadataAndIgnoredSubtrees() {
+        val bitmap =
+            render(
+                """
+            <title>Title</title><desc>Description</desc>
+            <unknown><g><rect width="100" height="100" fill="black"/></g></unknown>
+            <style type="text/plain">rect { fill: black; }</style>
+            <style>.accent { fill: blue; }</style>
+            <rect width="25" height="100" fill="red"/>
+            <rect x="25" width="25" height="100" class="accent" fill="red"/>
+            <rect x="50" width="25" height="100" class="accent" style="fill: lime;"/>
+            """,
+            )
+        assertEquals(Color.RED, bitmap.getPixel(10, 50))
+        assertEquals(Color.BLUE, bitmap.getPixel(35, 50))
+        assertEquals(Color.GREEN, bitmap.getPixel(60, 50))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(85, 50))
+    }
+
     @Test
     fun resizedUseInNestedViewportMatchesFreshGradientAndClip() {
         val xml =
@@ -305,11 +350,11 @@ class SvgRegressionTest {
 
     @Test
     fun lengthSuffixesPreserveUnitsAndScientificNotation() {
-        assertEquals(LengthUnit.px, SVGParserImpl.parseLength("1").unit)
-        assertEquals(125f, SVGParserImpl.parseLength("1.25e2").value)
-        assertEquals(LengthUnit.percent, SVGParserImpl.parseLength("5%").unit)
-        assertEquals(LengthUnit.cm, SVGParserImpl.parseLength("2CM").unit)
-        assertFailsWith<SVGParseException> { SVGParserImpl.parseLength("12zz") }
+        assertEquals(LengthUnit.PX, parseLength("1").unit)
+        assertEquals(125f, parseLength("1.25e2").value)
+        assertEquals(LengthUnit.PERCENT, parseLength("5%").unit)
+        assertEquals(LengthUnit.CM, parseLength("2CM").unit)
+        assertFailsWith<SVGParseException> { parseLength("12zz") }
     }
 
     @Test
@@ -380,6 +425,107 @@ class SvgRegressionTest {
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 10))
         assertEquals(Color.BLACK, bitmap.getPixel(60, 10))
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(85, 10))
+    }
+
+    @Test
+    fun indirectGradientCycleKeepsInheritedStopsAndSiblings() {
+        for (type in listOf("linearGradient", "radialGradient")) {
+            val bitmap =
+                render(
+                    """
+                <defs>
+                    <$type id="a" href="#b"/>
+                    <$type id="b" href="#c"/>
+                    <$type id="c" href="#b"><stop offset="0" stop-color="red"/></$type>
+                </defs>
+                <rect width="50" height="100" fill="url(#a)"/>
+                <rect x="50" width="50" height="100" fill="blue"/>
+                """,
+                )
+            assertEquals(Color.RED, bitmap.getPixel(25, 50), type)
+            assertEquals(Color.BLUE, bitmap.getPixel(75, 50), type)
+        }
+    }
+
+    @Test
+    fun indirectPatternCycleKeepsInheritedTileAndSiblings() {
+        val bitmap =
+            render(
+                """
+            <defs>
+                <pattern id="a" href="#b" patternUnits="userSpaceOnUse"/>
+                <pattern id="b" href="#c" width="20" height="20"/>
+                <pattern id="c" href="#b"><rect width="10" height="20" fill="red"/></pattern>
+            </defs>
+            <rect width="50" height="100" fill="url(#a)"/>
+            <rect x="50" width="50" height="100" fill="blue"/>
+            """,
+            )
+        assertEquals(Color.RED, bitmap.getPixel(25, 50))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 50))
+        assertEquals(Color.BLUE, bitmap.getPixel(75, 50))
+    }
+
+    @Test
+    fun inheritedPatternUnitsApplyOnFirstDrawAndAfterResize() {
+        val body =
+            """
+            <defs>
+                <pattern id="tile" href="#middle" width="20"/>
+                <pattern id="middle" href="#base" height="20"/>
+                <pattern id="base" patternUnits="userSpaceOnUse" width="40" height="40">
+                    <rect width="10" height="20" fill="red"/>
+                </pattern>
+            </defs>
+            <rect width="100" height="100" fill="url(#tile)"/>
+            """
+        val bitmap = render(body)
+        assertEquals(Color.RED, bitmap.getPixel(25, 25))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(35, 25))
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">$body</svg>"""
+        assertResizesMatchFreshDocument(svg.toByteArray())
+    }
+
+    @Test
+    fun inheritedPatternStopsWhenTileWidthCannotAdvanceX() {
+        checkPatternProgress(x = 8388608, y = 0, width = 0.25f, height = 16f)
+    }
+
+    @Test
+    fun inheritedPatternStopsWhenYCanNoLongerAdvance() {
+        // The first few rows advance until the Float spacing doubles at 2^23.
+        val bitmap = checkPatternProgress(x = 0, y = 8388606, width = 16f, height = 0.5f)
+        assertEquals(255, Color.red(bitmap.getPixel(4, 4)))
+    }
+
+    private fun checkPatternProgress(x: Int, y: Int, width: Float, height: Float): Bitmap {
+        val svg =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="$x $y 16 16">
+                <defs>
+                    <pattern id="base" patternUnits="userSpaceOnUse" width="$width" height="$height">
+                        <rect width="$width" height="$height" fill="red"/>
+                    </pattern>
+                    <pattern id="tile" href="#base"/>
+                </defs>
+                <rect x="$x" y="$y" width="8" height="8" fill="url(#tile)" fill-opacity="0.5"/>
+                <rect x="${x + 8}" y="${y + 8}" width="8" height="8" fill="blue"/>
+            </svg>
+            """
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        val canvas =
+            object : Canvas(bitmap) {
+                private var translations = 0
+
+                override fun translate(dx: Float, dy: Float) {
+                    // Bound the test even if a regression repeats the same tile forever.
+                    check(++translations <= 64) { "Pattern stuck at ($dx, $dy)" }
+                    super.translate(dx, dy)
+                }
+            }
+        AndroidSvgDecoder.decode(svg.toByteArray()).renderToCanvas(canvas, 64f, 64f)
+        assertEquals(Color.BLUE, bitmap.getPixel(48, 48))
+        return bitmap
     }
 
     @Test

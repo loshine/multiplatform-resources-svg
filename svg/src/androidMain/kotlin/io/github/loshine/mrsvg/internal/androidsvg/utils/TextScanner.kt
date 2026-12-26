@@ -86,7 +86,7 @@ internal open class TextScanner(input: String) {
     fun nextLength(): SVGBase.Length? {
         val scalar = nextFloat()
         if (scalar.isNaN()) return null
-        return SVGBase.Length(scalar, nextUnit() ?: SVGBase.Unit.px)
+        return SVGBase.Length(scalar, nextUnit() ?: SVGBase.Unit.PX)
     }
 
     /**
@@ -171,11 +171,12 @@ internal open class TextScanner(input: String) {
         return input.substring(start, position).also { position = start }
     }
 
-    fun nextUnit(): SVGBase.Unit? {
-        if (consume('%')) return SVGBase.Unit.percent
+    @SVGBase.Unit
+    fun nextUnit(): Int? {
+        if (consume('%')) return SVGBase.Unit.PERCENT
         if (position > inputLength - 2) return null
         val name = input.substring(position, position + 2).lowercase()
-        return SVGBase.Unit.entries.find { it.name == name }?.also { position += 2 }
+        return SVGBase.Unit.fromString(name)?.also { position += 2 }
     }
 
     /** Consumes the next character if it is a letter. */

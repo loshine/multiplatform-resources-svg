@@ -1,6 +1,7 @@
 package io.github.loshine.mrsvg.internal.androidsvg.utils
 
 import android.graphics.Rect
+import androidx.annotation.IntDef
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -20,12 +21,16 @@ internal class LightingEffect(
     private val surfaceDepth: Float,
     private val constant: Float,
     private val exponent: Float,
-    private val lightType: LightType,
+    @LightType private val lightType: Int,
 ) {
-    enum class LightType {
-        DISTANT,
-        POINT,
-        SPOT,
+    @IntDef(LightType.DISTANT, LightType.POINT, LightType.SPOT)
+    @Retention(AnnotationRetention.SOURCE)
+    annotation class LightType {
+        companion object {
+            const val DISTANT = 0
+            const val POINT = 1
+            const val SPOT = 2
+        }
     }
 
     // Position of point lights and spotlights

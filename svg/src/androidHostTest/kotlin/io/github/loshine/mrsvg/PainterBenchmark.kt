@@ -21,8 +21,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import java.util.Locale
-import java.util.function.LongSupplier
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -34,7 +32,7 @@ import org.jetbrains.compose.resources.ResourceItem
 
 /** Runtime resource loading and software Compose drawing, without a display refresh delay. */
 @OptIn(InternalResourceApi::class)
-internal class PainterBenchmark(private val context: Context, private val allocated: LongSupplier) {
+internal class PainterBenchmark(private val context: Context, private val runner: BenchmarkRunner) {
     private val resource =
         DrawableResource(
             "drawable:icon",
@@ -104,18 +102,14 @@ internal class PainterBenchmark(private val context: Context, private val alloca
         val target = ImageBitmap(frames.maxOf { it.width }, frames.maxOf { it.height })
         val output = target.asAndroidBitmap()
         val canvas = Canvas(target)
-        val bytes = LongArray(7)
-        val nanos = LongArray(7)
-        // Run one instrumented sequence separately, then warm up and time clean sequences.
-        for (round in -5 until nanos.size) {
+        runner.measure("painter-$name", frames.size, probe = true) { verify ->
             if (cold) svgDocumentCache.clear()
             val composition = Composition(NoOpApplier, recomposer)
             val ready = CompletableDeferred<AndroidSvgPainter>()
             var placeholder = false
             try {
-                val probe = if (round == -5) BitmapStats() else null
-                var before = allocated.asLong
-                var start = System.nanoTime()
+                val probe = if (verify) BitmapStats() else null
+                if (first) start()
                 composition.setContent {
                     CompositionLocalProvider(
                         LocalContext provides context,
@@ -134,8 +128,7 @@ internal class PainterBenchmark(private val context: Context, private val alloca
                 if (!first) {
                     draw(painter, canvas, Frame())
                     probe?.prime(painter)
-                    before = allocated.asLong
-                    start = System.nanoTime()
+                    start()
                 }
                 for (index in frames.indices) {
                     val frame = frames[index]
@@ -143,29 +136,13 @@ internal class PainterBenchmark(private val context: Context, private val alloca
                     draw(painter, canvas, frame)
                     probe?.record(painter, output, frame)
                 }
-                val elapsed = System.nanoTime() - start
-                val allocatedBytes = allocated.asLong - before
+                stop()
                 check(placeholder == cold) { "Unexpected resource cache state for $name" }
-                probe?.report(name, frames.size, output)
-                if (round >= 0) {
-                    nanos[round] = elapsed
-                    bytes[round] = allocatedBytes
-                }
+                probe?.let { runner.emit(it.report(name, frames.size, output)) }
             } finally {
                 composition.dispose()
             }
         }
-        nanos.sort()
-        bytes.sort()
-        println(
-            String.format(
-                Locale.ROOT,
-                "MRSVG painter-%s %.1f B/op %.1f ns/op",
-                name,
-                bytes[3].toDouble() / frames.size,
-                nanos[3].toDouble() / frames.size,
-            ),
-        )
     }
 
     private fun draw(painter: AndroidSvgPainter, canvas: Canvas, frame: Frame) {
@@ -216,13 +193,10 @@ internal class PainterBenchmark(private val context: Context, private val alloca
             check((pixel and 0xffffff) == if (frame.filter == null) 0xff0000 else 0x0000ff)
         }
 
-        fun report(name: String, count: Int, output: Bitmap) {
-            println(
-                "BITMAP painter-$name frames=$count raster=$rasterizations allocations=$allocations " +
-                    "newBytes=$allocated maxBytes=$largest endBytes=${previous!!.allocationByteCount} " +
-                    "swapBytes=$overlap targetBytes=${output.allocationByteCount}",
-            )
-        }
+        fun report(name: String, count: Int, output: Bitmap): String =
+            "BITMAP painter-$name frames=$count raster=$rasterizations allocations=$allocations " +
+                "newBytes=$allocated maxBytes=$largest endBytes=${previous!!.allocationByteCount} " +
+                "swapBytes=$overlap targetBytes=${output.allocationByteCount}"
     }
 
     private object NoOpApplier : AbstractApplier<Unit>(Unit) {

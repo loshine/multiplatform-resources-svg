@@ -53,27 +53,11 @@ internal class AsyncCache<K : Any, V : Any>(
                 lru[key]?.let {
                     return it
                 }
-
-                var existing = inFlight[key]
-                if (existing == null || existing.deferred.isCancelled) {
-                    lateinit var created: SharedRequest<V>
-                    val deferred =
-                        cacheScope.async(start = CoroutineStart.LAZY) {
-                            val value = load()
-                            synchronized(lock) {
-                                if (inFlight[key] === created) {
-                                    lru[key] = value
-                                    inFlight.remove(key)
-                                }
-                            }
-                            value
-                        }
-                    created = SharedRequest(deferred)
-                    inFlight[key] = created
-                    existing = created
-                }
-                existing.listenersCount++
-                existing
+                val shared =
+                    inFlight[key]?.takeUnless { it.deferred.isCancelled }
+                        ?: createRequest(key, load)
+                shared.listenersCount++
+                shared
             }
 
         return try {
@@ -82,21 +66,33 @@ internal class AsyncCache<K : Any, V : Any>(
             val toCancel =
                 synchronized(lock) {
                     request.listenersCount--
-                    val isCurrent = inFlight[key] === request
-                    if (request.listenersCount == 0 && request.deferred.isActive) {
-                        if (isCurrent) {
-                            inFlight.remove(key)
-                        }
-                        request.deferred
-                    } else {
-                        if (request.deferred.isCompleted && isCurrent) {
-                            inFlight.remove(key)
-                        }
-                        null
+                    val cancel = request.listenersCount == 0 && request.deferred.isActive
+                    if ((cancel || request.deferred.isCompleted) && inFlight[key] === request) {
+                        inFlight.remove(key)
                     }
+                    request.deferred.takeIf { cancel }
                 }
             toCancel?.cancel()
         }
+    }
+
+    // Called under lock. Lazy start ensures the request is registered before it can publish.
+    private fun createRequest(key: K, load: suspend () -> V): SharedRequest<V> {
+        lateinit var request: SharedRequest<V>
+        val deferred =
+            cacheScope.async(start = CoroutineStart.LAZY) {
+                val value = load()
+                synchronized(lock) {
+                    if (inFlight[key] === request) {
+                        lru[key] = value
+                        inFlight.remove(key)
+                    }
+                }
+                value
+            }
+        request = SharedRequest(deferred)
+        inFlight[key] = request
+        return request
     }
 
     fun clear() {

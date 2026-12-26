@@ -14,5 +14,5 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.CSSParser
  * ```
  */
 internal class CSS(css: String) {
-    val ruleset: CSSParser.Ruleset = CSSParser(source = CSSParser.Source.RenderOptions).parse(css)
+    val ruleset: CSSParser.Ruleset = CSSParser(source = CSSParser.Source.RENDER_OPTIONS).parse(css)
 }
