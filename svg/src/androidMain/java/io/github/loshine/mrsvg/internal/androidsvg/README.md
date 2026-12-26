@@ -14,3 +14,6 @@ Cave Rock Software Ltd., licensed under the Apache License 2.0 (see [LICENSE](LI
 - `BuildConfig` replaced with a constant, as the Kotlin Multiplatform Android plugin generates none.
 - Parsing tolerates XML pull parsers without `FEATURE_PROCESS_DOCDECL`, such as the one in Android
   Studio Preview.
+- `<filter>` added, with the `feGaussianBlur` and `feColorMatrix` primitives (`FilterEffects` and the
+  filter sections of `SVGAndroidRenderer` and `SVGParserImpl`). Filters that need anything else are
+  ignored, as they are upstream.

@@ -136,6 +136,9 @@ class SVGParserImpl implements SVGParser
       defs,
       desc,
       ellipse,
+      feColorMatrix,
+      feGaussianBlur,
+      filter,
       g,
       image,
       line,
@@ -198,7 +201,6 @@ class SVGParserImpl implements SVGParser
    //private static final String  TAG_COLORPROFILE        = "color-profile";
    //private static final String  TAG_CURSOR              = "cursor";
    //private static final String  TAG_FEBLEND             = "feBlend";
-   //private static final String  TAG_FECOLORMATRIX       = "feColorMatrix";
    //private static final String  TAG_FECOMPONENTTRANSFER = "feComponentTransfer";
    //private static final String  TAG_FECOMPOSITE         = "feComposite";
    //private static final String  TAG_FECONVOLVEMATRIX    = "feConvolveMatrix";
@@ -210,7 +212,6 @@ class SVGParserImpl implements SVGParser
    //private static final String  TAG_FEFUNCB             = "feFuncB";
    //private static final String  TAG_FEFUNCG             = "feFuncG";
    //private static final String  TAG_FEFUNCR             = "feFuncR";
-   //private static final String  TAG_FEGAUSSIANBLUR      = "feGaussianBlur";
    //private static final String  TAG_FEIMAGE             = "feImage";
    //private static final String  TAG_FEMERGE             = "feMerge";
    //private static final String  TAG_FEMERGENODE         = "feMergeNode";
@@ -221,7 +222,6 @@ class SVGParserImpl implements SVGParser
    //private static final String  TAG_FESPOTLIGHT         = "feSpotLight";
    //private static final String  TAG_FETILE              = "feTile";
    //private static final String  TAG_FETURBULENCE        = "feTurbulence";
-   //private static final String  TAG_FILTER              = "filter";
    //private static final String  TAG_FONT                = "font";
    //private static final String  TAG_FONTFACE            = "font-face";
    //private static final String  TAG_FONTFACEFORMAT      = "font-face-format";
@@ -251,6 +251,7 @@ class SVGParserImpl implements SVGParser
       clipPathUnits,
       clip_rule,
       color,
+      color_interpolation_filters,
       cx, cy,
       direction,
       dx, dy,
@@ -260,6 +261,8 @@ class SVGParserImpl implements SVGParser
       fill,
       fill_rule,
       fill_opacity,
+      filter,
+      filterUnits,
       font,
       font_family,
       font_feature_settings,
@@ -284,6 +287,7 @@ class SVGParserImpl implements SVGParser
       href,
       // id,
       image_rendering,
+      in,
       isolation,       // @since 1.5
       letter_spacing,  // @since 1.5
       marker,
@@ -301,14 +305,17 @@ class SVGParserImpl implements SVGParser
       patternContentUnits, patternTransform, patternUnits,
       points,
       preserveAspectRatio,
+      primitiveUnits,
       r,
       refX,
       refY,
       requiredFeatures, requiredExtensions, requiredFormats, requiredFonts,
+      result,
       rx, ry,
       solid_color, solid_opacity,
       spreadMethod,
       startOffset,
+      stdDeviation,
       stop_color, stop_opacity,
       stroke,
       stroke_dasharray,
@@ -325,6 +332,7 @@ class SVGParserImpl implements SVGParser
       text_orientation,  // @since 1.5
       transform,
       type,
+      values,
       vector_effect,
       version,
       viewBox,
@@ -1020,7 +1028,18 @@ class SVGParserImpl implements SVGParser
             style(attributes); break;
          case solidColor:
             solidColor(attributes); break;
+         case filter:
+            filter(attributes); break;
+         case feGaussianBlur:
+         case feColorMatrix:
+            if (currentElement instanceof SVGBase.Filter) {
+               filterPrimitive(elem, attributes);
+               break;
+            }
+            // fall through
          default:
+            if (currentElement instanceof SVGBase.Filter && tag.startsWith("fe"))
+               ((SVGBase.Filter) currentElement).isUnsupported = true;
             ignoring = true;
             ignoreDepth = 1;
             break;
@@ -1152,6 +1171,9 @@ class SVGParserImpl implements SVGParser
          case view:
          case mask:
          case solidColor:
+         case filter:
+         case feGaussianBlur:
+         case feColorMatrix:
             if (currentElement == null) {
                // This situation has been reported by a user. But I am unable to reproduce this fault.
                // If you can get this error please add your SVG file to https://github.com/BigBadaboom/androidsvg/issues/177
@@ -2537,6 +2559,224 @@ class SVGParserImpl implements SVGParser
 
    
    //=========================================================================
+   // <filter> element and its primitives
+
+
+   private void  filter(Attributes attributes) throws SVGParseException
+   {
+      debug("<filter>");
+
+      if (currentElement == null)
+         throw new SVGParseException("Invalid document. Root element must be <svg>");
+      SVGBase.Filter  obj = new SVGBase.Filter();
+      obj.document = svgDocument;
+      obj.parent = currentElement;
+      parseAttributesCore(obj, attributes);
+      parseAttributesStyle(obj, attributes);
+      try {
+         parseAttributesFilterArea(obj, attributes);
+         parseAttributesFilter(obj, attributes);
+      } catch (SVGParseException e) {
+         // A broken filter shouldn't prevent the rest of the document from being rendered
+         Log.w(TAG, "Ignoring invalid <filter>: " + e.getMessage());
+         obj.isUnsupported = true;
+      }
+      currentElement.addChild(obj);
+      currentElement = obj;
+   }
+
+
+   private static void  parseAttributesFilter(SVGBase.Filter obj, Attributes attributes)
+   {
+      for (int i=0; i<attributes.getLength(); i++)
+      {
+         String val = attributes.getValue(i).trim();
+         switch (SVGAttr.fromString(attributes.getLocalName(i)))
+         {
+            case filterUnits:
+               obj.filterUnitsAreUser = "userSpaceOnUse".equals(val);
+               break;
+            case primitiveUnits:
+               obj.primitiveUnitsAreUser = !"objectBoundingBox".equals(val);
+               break;
+            case href:
+               // Inheriting from another filter was removed in SVG 2
+               obj.isUnsupported = true;
+               break;
+            default:
+               break;
+         }
+      }
+   }
+
+
+   private void  filterPrimitive(SVGElem elem, Attributes attributes) throws SVGParseException
+   {
+      debug("<%s>", elem);
+
+      SVGBase.Filter           filter = (SVGBase.Filter) currentElement;
+      SVGBase.FilterPrimitive  obj = (elem == SVGElem.feGaussianBlur) ? new SVGBase.FeGaussianBlur() : new SVGBase.FeColorMatrix();
+      obj.document = svgDocument;
+      obj.parent = filter;
+      parseAttributesCore(obj, attributes);
+      parseAttributesStyle(obj, attributes);
+      try {
+         parseAttributesFilterArea(obj, attributes);
+         parseAttributesFilterPrimitive(obj, attributes);
+         if (obj instanceof SVGBase.FeGaussianBlur)
+            parseAttributesFeGaussianBlur((SVGBase.FeGaussianBlur) obj, attributes);
+         else
+            parseAttributesFeColorMatrix((SVGBase.FeColorMatrix) obj, attributes);
+      } catch (SVGParseException e) {
+         Log.w(TAG, "Ignoring <filter> with invalid <" + elem + ">: " + e.getMessage());
+         filter.isUnsupported = true;
+      }
+      if (obj.in != null) {
+         switch (obj.in)
+         {
+            case "BackgroundImage":
+            case "BackgroundAlpha":
+            case "FillPaint":
+            case "StrokePaint":
+               filter.isUnsupported = true;
+               break;
+            default:
+               break;
+         }
+      }
+      filter.addChild(obj);
+      currentElement = obj;
+   }
+
+
+   private static void  parseAttributesFilterPrimitive(SVGBase.FilterPrimitive obj, Attributes attributes)
+   {
+      for (int i=0; i<attributes.getLength(); i++)
+      {
+         String val = attributes.getValue(i).trim();
+         switch (SVGAttr.fromString(attributes.getLocalName(i)))
+         {
+            case in:
+               obj.in = val;
+               break;
+            case result:
+               obj.result = val;
+               break;
+            default:
+               break;
+         }
+      }
+   }
+
+
+   private static void  parseAttributesFilterArea(SVGBase.FilterArea obj, Attributes attributes) throws SVGParseException
+   {
+      for (int i=0; i<attributes.getLength(); i++)
+      {
+         String val = attributes.getValue(i).trim();
+         switch (SVGAttr.fromString(attributes.getLocalName(i)))
+         {
+            case x:
+               obj.x = parseLength(val);
+               break;
+            case y:
+               obj.y = parseLength(val);
+               break;
+            case width:
+               obj.width = parseLength(val);
+               break;
+            case height:
+               obj.height = parseLength(val);
+               break;
+            default:
+               break;
+         }
+      }
+   }
+
+
+   private static void  parseAttributesFeGaussianBlur(SVGBase.FeGaussianBlur obj, Attributes attributes) throws SVGParseException
+   {
+      for (int i=0; i<attributes.getLength(); i++)
+      {
+         if (SVGAttr.fromString(attributes.getLocalName(i)) != SVGAttr.stdDeviation)
+            continue;
+         List<Float>  deviations = parseNumberList(attributes.getValue(i));
+         if (deviations.isEmpty() || deviations.size() > 2)
+            throw new SVGParseException("Invalid stdDeviation");
+         float  x = deviations.get(0);
+         float  y = deviations.get(deviations.size() - 1);
+         // A negative value disables the effect
+         if (x >= 0f && y >= 0f) {
+            obj.stdDeviationX = x;
+            obj.stdDeviationY = y;
+         }
+      }
+   }
+
+
+   private static void  parseAttributesFeColorMatrix(SVGBase.FeColorMatrix obj, Attributes attributes) throws SVGParseException
+   {
+      String       type = "matrix";
+      List<Float>  values = new ArrayList<>();
+      for (int i=0; i<attributes.getLength(); i++)
+      {
+         switch (SVGAttr.fromString(attributes.getLocalName(i)))
+         {
+            case type:
+               type = attributes.getValue(i).trim();
+               break;
+            case values:
+               values = parseNumberList(attributes.getValue(i));
+               break;
+            default:
+               break;
+         }
+      }
+
+      // Missing values, or the wrong number of them, leave the image unchanged
+      obj.matrix = FilterEffects.identityMatrix();
+      switch (type)
+      {
+         case "saturate":
+            if (values.size() == 1)
+               obj.matrix = FilterEffects.saturateMatrix(values.get(0));
+            break;
+         case "hueRotate":
+            if (values.size() == 1)
+               obj.matrix = FilterEffects.hueRotateMatrix(values.get(0));
+            break;
+         case "luminanceToAlpha":
+            obj.matrix = FilterEffects.luminanceToAlphaMatrix();
+            break;
+         default:
+            if (values.size() == obj.matrix.length) {
+               for (int i=0; i<obj.matrix.length; i++)
+                  obj.matrix[i] = values.get(i);
+            }
+            break;
+      }
+   }
+
+
+   private static List<Float>  parseNumberList(String val) throws SVGParseException
+   {
+      List<Float>  numbers = new ArrayList<>();
+      TextScanner  scan = new TextScanner(val);
+      scan.skipWhitespace();
+      while (!scan.empty())
+      {
+         float  number = scan.nextFloat();
+         if (Float.isNaN(number))
+            throw new SVGParseException("Invalid number list: " + val);
+         numbers.add(number);
+         scan.skipCommaWhitespace();
+      }
+      return numbers;
+   }
+
+
+   //=========================================================================
    // <mask> element
 
 
@@ -3629,6 +3869,18 @@ class SVGParserImpl implements SVGParser
 
 
    // Parse a isolation property
+   static Style.ColorInterpolation  parseColorInterpolation(String val)
+   {
+      switch (val)
+      {
+         case "sRGB":      return Style.ColorInterpolation.sRGB;
+         case "auto":
+         case "linearRGB": return Style.ColorInterpolation.linearRGB;
+         default:          return null;
+      }
+   }
+
+
    static Isolation  parseIsolation(String val)
    {
       switch (val)

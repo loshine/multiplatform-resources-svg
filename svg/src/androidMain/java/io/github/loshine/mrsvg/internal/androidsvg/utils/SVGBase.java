@@ -1932,6 +1932,69 @@ public class SVGBase
    }
 
 
+   // An element that defines the area a filter, or one of its primitives, applies to
+   static abstract class FilterArea extends SvgElementBase implements SvgContainer
+   {
+      Length  x;
+      Length  y;
+      Length  width;
+      Length  height;
+   }
+
+
+   static class Filter extends FilterArea implements NotDirectlyRendered
+   {
+      final List<SvgObject>  primitives = new ArrayList<>();
+
+      Boolean  filterUnitsAreUser;
+      Boolean  primitiveUnitsAreUser;
+      boolean  isUnsupported;  // Uses features we can't render. References to it are ignored.
+
+      @Override
+      public List<SvgObject> getChildren() { return primitives; }
+      @Override
+      public void addChild(SvgObject elem)
+      {
+         if (elem instanceof FilterPrimitive)
+            primitives.add(elem);
+      }
+      @Override
+      String  getNodeName() { return "filter"; }
+   }
+
+
+   static abstract class FilterPrimitive extends FilterArea
+   {
+      String  in;
+      String  result;
+
+      // Dummy container methods. The supported primitives have no child elements of interest.
+      @Override
+      public List<SvgObject> getChildren() { return Collections.emptyList(); }
+      @Override
+      public void addChild(SvgObject elem) { /* do nothing */ }
+   }
+
+
+   static class FeGaussianBlur extends FilterPrimitive
+   {
+      float  stdDeviationX;
+      float  stdDeviationY;
+
+      @Override
+      String  getNodeName() { return "feGaussianBlur"; }
+   }
+
+
+   static class FeColorMatrix extends FilterPrimitive
+   {
+      float[]  matrix;
+
+      @Override
+      String  getNodeName() { return "feColorMatrix"; }
+   }
+
+
    static class SolidColor extends SvgElementBase implements SvgContainer
    {
       // Not needed right now. Colour is set in this.baseStyle.

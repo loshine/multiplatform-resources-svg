@@ -51,6 +51,11 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.ClipPath;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Colour;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.CurrentColor;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Ellipse;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FeColorMatrix;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FeGaussianBlur;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Filter;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FilterArea;
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.FilterPrimitive;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GradientElement;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GradientSpread;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.GraphicsElement;
@@ -99,10 +104,12 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.TextDecoration;
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.VectorEffect;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
 
@@ -133,7 +140,7 @@ public class SVGAndroidRenderer
    private static final java.util.regex.Pattern PATTERN_END_SPACES = java.util.regex.Pattern.compile("\\s+$");
    private static final java.util.regex.Pattern PATTERN_DOUBLE_SPACES = java.util.regex.Pattern.compile("\\s{2,}");
 
-   private final Canvas   canvas;
+   private Canvas         canvas; // Temporarily replaced while rendering the content of an element that has a filter
    private final float    dpi;    // dots per inch. Needed for accurate conversion of length values that have real world units, such as "cm".
 
    // Renderer state
@@ -176,6 +183,8 @@ public class SVGAndroidRenderer
 
       final CSSFontFeatureSettings    fontFeatureSet;
       final CSSFontVariationSettings  fontVariationSet;
+
+      FilterLayer  filterLayer;  // Set if this state was pushed for an element with a filter. Not inherited by copies.
 
 
       @TargetApi(Build.VERSION_CODES.LOLLIPOP)
@@ -825,7 +834,9 @@ public class SVGAndroidRenderer
       // opacityAdjustment is used by fillWithPattern() in order to apply the fillOpacity for the
       // pattern
 
-      if (!requiresCompositing() && opacityAdjustment == 1f)
+      Filter  filter = resolveFilter();
+
+      if (filter == null && !requiresCompositing() && opacityAdjustment == 1f)
          return false;
 
       // Custom version of statePush() that also saves the layer
@@ -839,6 +850,9 @@ public class SVGAndroidRenderer
       // Save style state
       stateStack.push(state);
       state = new RendererState(state);
+
+      if (filter != null)
+         state.filterLayer = pushFilterLayer(filter);
 
       if (state.style.mask != null) {
          SvgObject  ref = document.resolveIRI(state.style.mask);
@@ -870,6 +884,10 @@ public class SVGAndroidRenderer
     */
    private void  popLayer(SvgElement obj, Box originalObjBBox)
    {
+      // Filters are applied before masking and opacity
+      if (state.filterLayer != null)
+         popFilterLayer(originalObjBBox);
+
       // If this is masked content, apply the mask now
       if (state.style.mask != null) {
          // The masked content has been drawn, now we have to composite it with our mask layer.
@@ -916,6 +934,243 @@ public class SVGAndroidRenderer
 
       statePop();
    }
+
+
+   //==============================================================================
+   // Filters
+
+
+   // Limits the memory used by each filter. Larger areas are filtered at a reduced resolution.
+   private static final float  MAX_FILTER_PIXELS = 2048f * 1024f;
+
+   private static final Length  FILTER_DEFAULT_OFFSET = new Length(-10f, Unit.percent);
+   private static final Length  FILTER_DEFAULT_SIZE = new Length(120f, Unit.percent);
+
+
+   /*
+    * An offscreen bitmap that receives the content of an element, so that a filter can be applied to it.
+    * A point (x,y) in the user space of the element is at (x * scaleX - originX, y * scaleY - originY).
+    */
+   private static class FilterLayer
+   {
+      final Filter  filter;
+      final Canvas  parentCanvas;
+      final Bitmap  bitmap;
+      final float   scaleX, scaleY;
+      final float   originX, originY;
+
+      FilterLayer(Filter filter, Canvas parentCanvas, Bitmap bitmap, float scaleX, float scaleY, float originX, float originY)
+      {
+         this.filter = filter;
+         this.parentCanvas = parentCanvas;
+         this.bitmap = bitmap;
+         this.scaleX = scaleX;
+         this.scaleY = scaleY;
+         this.originX = originX;
+         this.originY = originY;
+      }
+   }
+
+
+   // Returns the filter for the current element, or null if there is none or if we can't render it
+   private Filter  resolveFilter()
+   {
+      if (state.style.filter == null)
+         return null;
+      SvgObject  ref = document.resolveIRI(state.style.filter);
+      if (!(ref instanceof Filter)) {
+         error("Filter reference '%s' not found", state.style.filter);
+         return null;
+      }
+      if (((Filter) ref).isUnsupported) {
+         warn("Ignoring filter '%s' because it uses unsupported features", state.style.filter);
+         return null;
+      }
+      return (Filter) ref;
+   }
+
+
+   /*
+    * Redirects rendering to an offscreen bitmap, until popFilterLayer() is called.
+    * Returns null, leaving the canvas as it is, if nothing would be visible.
+    */
+   private FilterLayer  pushFilterLayer(Filter filter)
+   {
+      android.graphics.Rect  clip = new android.graphics.Rect();
+      if (!canvas.getClipBounds(clip))
+         return null;
+
+      // The layer has the scale of the canvas, but not its rotation or skew, because filters operate
+      // along the axes of the user space.
+      float[]  m = new float[9];
+      canvas.getMatrix().getValues(m);
+      float  scaleX = (float) Math.hypot(m[Matrix.MSCALE_X], m[Matrix.MSKEW_Y]);
+      float  scaleY = (float) Math.hypot(m[Matrix.MSKEW_X], m[Matrix.MSCALE_Y]);
+
+      // Content that is not visible itself can still be blurred into the visible area
+      boolean  unitsAreUser = primitiveUnitsAreUser(filter);
+      float    marginX = 0f, marginY = 0f;
+      for (SvgObject child: filter.getChildren()) {
+         if (child instanceof FeGaussianBlur) {
+            FeGaussianBlur  blur = (FeGaussianBlur) child;
+            // The bounding box of a group isn't known yet, so assume it is no larger than the visible area
+            marginX += 3 * blur.stdDeviationX * (unitsAreUser ? 1f : clip.width());
+            marginY += 3 * blur.stdDeviationY * (unitsAreUser ? 1f : clip.height());
+         }
+      }
+
+      float  width = clip.width() + 2 * marginX;
+      float  height = clip.height() + 2 * marginY;
+      float  pixels = width * scaleX * height * scaleY;
+      if (!(pixels > 0f) || Float.isInfinite(pixels))
+         return null;
+      if (pixels > MAX_FILTER_PIXELS) {
+         float  reduction = (float) Math.sqrt(MAX_FILTER_PIXELS / pixels);
+         scaleX *= reduction;
+         scaleY *= reduction;
+      }
+
+      // Align the layer with the pixels of the canvas, so that unscaled content stays sharp
+      float  originX = (float) Math.floor((clip.left - marginX) * scaleX + m[Matrix.MTRANS_X]) - m[Matrix.MTRANS_X];
+      float  originY = (float) Math.floor((clip.top - marginY) * scaleY + m[Matrix.MTRANS_Y]) - m[Matrix.MTRANS_Y];
+
+      Bitmap  bitmap = Bitmap.createBitmap((int) Math.ceil(width * scaleX) + 1, (int) Math.ceil(height * scaleY) + 1,
+                                           Bitmap.Config.ARGB_8888);
+      FilterLayer  layer = new FilterLayer(filter, canvas, bitmap, scaleX, scaleY, originX, originY);
+      canvas = new Canvas(bitmap);
+      canvas.translate(-originX, -originY);
+      canvas.scale(scaleX, scaleY);
+      return layer;
+   }
+
+
+   private void  popFilterLayer(Box objBBox)
+   {
+      FilterLayer  layer = state.filterLayer;
+      Filter       filter = layer.filter;
+      canvas = layer.parentCanvas;
+
+      // Without a bounding box there is nothing to apply the filter to
+      if (objBBox != null)
+      {
+         boolean  unitsAreUser = (filter.filterUnitsAreUser != null && filter.filterUnitsAreUser);
+         Box      region = makeFilterBox(filter, unitsAreUser, objBBox);
+         applyFilter(layer, region, objBBox);
+      }
+
+      Matrix  layerToUser = new Matrix();
+      layerToUser.setTranslate(layer.originX, layer.originY);
+      layerToUser.postScale(1f / layer.scaleX, 1f / layer.scaleY);
+      canvas.drawBitmap(layer.bitmap, layerToUser, new Paint(Paint.FILTER_BITMAP_FLAG));
+   }
+
+
+   private void  applyFilter(FilterLayer layer, Box region, Box objBBox)
+   {
+      android.graphics.Rect  area = toLayerPixels(layer, region);
+      if (!area.intersect(0, 0, layer.bitmap.getWidth(), layer.bitmap.getHeight())) {
+         layer.bitmap.eraseColor(Color.TRANSPARENT);
+         return;
+      }
+      int  width = area.width();
+      int  height = area.height();
+
+      int[]  source = new int[width * height];
+      layer.bitmap.getPixels(source, 0, width, area.left, area.top, width, height);
+      layer.bitmap.eraseColor(Color.TRANSPARENT);
+
+      boolean             unitsAreUser = primitiveUnitsAreUser(layer.filter);
+      Map<String, int[]>  results = new HashMap<>();
+      int[]               image = null;
+
+      for (SvgObject child: layer.filter.getChildren())
+      {
+         FilterPrimitive  primitive = (FilterPrimitive) child;
+         // Primitives take their properties from their own ancestors, not from the filtered element
+         boolean  linearRGB = findInheritFromAncestorState(primitive).style.colorInterpolationFilters == Style.ColorInterpolation.linearRGB;
+
+         int[]  input;
+         if ("SourceGraphic".equals(primitive.in))
+            input = source;
+         else if ("SourceAlpha".equals(primitive.in))
+            input = FilterEffects.sourceAlpha(source);
+         else if (results.containsKey(primitive.in))
+            input = results.get(primitive.in);
+         else
+            input = (image != null) ? image : source;
+
+         if (primitive instanceof FeGaussianBlur) {
+            FeGaussianBlur  blur = (FeGaussianBlur) primitive;
+            image = FilterEffects.gaussianBlur(input, width, height,
+                                               blur.stdDeviationX * layer.scaleX * (unitsAreUser ? 1f : objBBox.width),
+                                               blur.stdDeviationY * layer.scaleY * (unitsAreUser ? 1f : objBBox.height),
+                                               linearRGB);
+         } else {
+            image = FilterEffects.colorMatrix(input, ((FeColorMatrix) primitive).matrix, linearRGB);
+         }
+
+         if (primitive.x != null || primitive.y != null || primitive.width != null || primitive.height != null) {
+            android.graphics.Rect  subregion = toLayerPixels(layer, makePrimitiveSubregion(primitive, region, unitsAreUser, objBBox));
+            subregion.offset(-area.left, -area.top);
+            image = FilterEffects.crop(image, width, height, subregion.left, subregion.top, subregion.right, subregion.bottom);
+         }
+         if (primitive.result != null)
+            results.put(primitive.result, image);
+      }
+
+      // A filter without primitives makes the element invisible
+      if (image != null)
+         layer.bitmap.setPixels(image, 0, width, area.left, area.top, width, height);
+   }
+
+
+   private static boolean  primitiveUnitsAreUser(Filter filter)
+   {
+      return filter.primitiveUnitsAreUser == null || filter.primitiveUnitsAreUser;
+   }
+
+
+   private Box  makeFilterBox(FilterArea area, boolean unitsAreUser, Box objBBox)
+   {
+      Length  x = (area.x != null) ? area.x : FILTER_DEFAULT_OFFSET;
+      Length  y = (area.y != null) ? area.y : FILTER_DEFAULT_OFFSET;
+      Length  width = (area.width != null) ? area.width : FILTER_DEFAULT_SIZE;
+      Length  height = (area.height != null) ? area.height : FILTER_DEFAULT_SIZE;
+
+      if (unitsAreUser)
+         return new Box(x.floatValueX(this), y.floatValueY(this), width.floatValueX(this), height.floatValueY(this));
+
+      return new Box(objBBox.minX + x.floatValue(this, 1f) * objBBox.width,
+                     objBBox.minY + y.floatValue(this, 1f) * objBBox.height,
+                     width.floatValue(this, 1f) * objBBox.width,
+                     height.floatValue(this, 1f) * objBBox.height);
+   }
+
+
+   // Any missing values default to those of the filter region
+   private Box  makePrimitiveSubregion(FilterPrimitive primitive, Box region, boolean unitsAreUser, Box objBBox)
+   {
+      Box  box = makeFilterBox(primitive, unitsAreUser, objBBox);
+      if (primitive.x == null)       box.minX = region.minX;
+      if (primitive.y == null)       box.minY = region.minY;
+      if (primitive.width == null)   box.width = region.width;
+      if (primitive.height == null)  box.height = region.height;
+      return box;
+   }
+
+
+   // Returns the pixels of a layer that are at least partly covered by a box in user space
+   private static android.graphics.Rect  toLayerPixels(FilterLayer layer, Box box)
+   {
+      final float  tolerance = 0.01f;  // Absorbs rounding errors in the position of the edges
+      return new android.graphics.Rect((int) Math.floor(box.minX * layer.scaleX - layer.originX + tolerance),
+                                       (int) Math.floor(box.minY * layer.scaleY - layer.originY + tolerance),
+                                       (int) Math.ceil(box.maxX() * layer.scaleX - layer.originX - tolerance),
+                                       (int) Math.ceil(box.maxY() * layer.scaleY - layer.originY - tolerance));
+   }
+
+
+   //==============================================================================
 
 
    private boolean requiresCompositing()
@@ -2620,6 +2875,16 @@ public class SVGAndroidRenderer
       if (isSpecified(style, Style.SPECIFIED_MASK))
       {
          state.style.mask = style.mask;
+      }
+
+      if (isSpecified(style, Style.SPECIFIED_FILTER))
+      {
+         state.style.filter = style.filter;
+      }
+
+      if (isSpecified(style, Style.SPECIFIED_COLOR_INTERPOLATION_FILTERS))
+      {
+         state.style.colorInterpolationFilters = style.colorInterpolationFilters;
       }
 
       if (isSpecified(style, Style.SPECIFIED_STOP_COLOR))
@@ -4976,7 +5241,7 @@ public class SVGAndroidRenderer
       // Set the style for the mask (inherits from its own ancestors, not from callee's state)
       // The 'opacity', 'filter' and 'display' properties do not apply to the 'mask' element" (sect 14.4)
       state.style.opacity = 1f;
-      //state.style.filter = null;
+      state.style.filter = null;
 
       boolean  compositing = pushLayer();
 

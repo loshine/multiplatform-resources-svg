@@ -80,6 +80,9 @@ public class  Style implements Cloneable
 
    String     mask;
 
+   String              filter;
+   ColorInterpolation  colorInterpolationFilters;
+
    SvgPaint   solidColor;
    Float      solidOpacity;
 
@@ -174,6 +177,8 @@ public class  Style implements Cloneable
    static final long SPECIFIED_FONT_WIDTH                 = (1L<<51);
    static final long SPECIFIED_LETTER_SPACING             = (1L<<52);
    static final long SPECIFIED_WORD_SPACING               = (1L<<53);
+   static final long SPECIFIED_FILTER                     = (1L<<54);
+   static final long SPECIFIED_COLOR_INTERPOLATION_FILTERS = (1L<<55);
 
    // Flags for the settings that are applied to reset the root style
    private static final long SPECIFIED_RESET = ~(SPECIFIED_FONT_VARIANT_LIGATURES |
@@ -250,6 +255,12 @@ public class  Style implements Cloneable
    {
       auto,
       isolate
+   }
+
+   public enum ColorInterpolation
+   {
+      sRGB,
+      linearRGB
    }
 
    public enum CSSBlendMode
@@ -374,6 +385,8 @@ public class  Style implements Cloneable
       def.clipPath = null;
       def.clipRule = FillRule.NonZero;
       def.mask = null;
+      def.filter = null;
+      def.colorInterpolationFilters = ColorInterpolation.linearRGB;
       def.solidColor = null;
       def.solidOpacity = 1f;
       def.viewportFill = null;
@@ -415,6 +428,7 @@ public class  Style implements Cloneable
       this.stopColor = Colour.BLACK;
       this.stopOpacity = 1f;
       this.mask = null;
+      this.filter = null;
       this.solidColor = null;
       this.solidOpacity = 1f;
       this.viewportFill = null;
@@ -696,6 +710,17 @@ public class  Style implements Cloneable
          case mask:
             style.mask = SVGParserImpl.parseFunctionalIRI(val, localName);
             style.specifiedFlags |= SPECIFIED_MASK;
+            break;
+
+         case filter:
+            style.filter = SVGParserImpl.parseFunctionalIRI(val, localName);
+            style.specifiedFlags |= SPECIFIED_FILTER;
+            break;
+
+         case color_interpolation_filters:
+            style.colorInterpolationFilters = SVGParserImpl.parseColorInterpolation(val);
+            if (style.colorInterpolationFilters != null)
+               style.specifiedFlags |= SPECIFIED_COLOR_INTERPOLATION_FILTERS;
             break;
 
          case solid_color:
