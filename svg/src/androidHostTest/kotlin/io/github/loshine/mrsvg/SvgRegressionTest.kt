@@ -6,9 +6,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.NumberParser
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.PolyLine
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGBase.Unit as LengthUnit
 import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.junit.runner.RunWith
@@ -20,6 +22,25 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [26, 35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
+    @Test
+    fun pointListsKeepCoordinatePairsAcrossBufferGrowth() {
+        fun parse(points: String): FloatArray {
+            val xml =
+                """<svg xmlns="http://www.w3.org/2000/svg"><polyline points="$points"/></svg>"""
+            val doc = SVGParserImpl(false, null).parseStream(xml.byteInputStream())
+            return (doc.rootElement!!.children.single() as PolyLine).points
+        }
+
+        assertContentEquals(floatArrayOf(), parse(""))
+        assertContentEquals(floatArrayOf(-1f, 2f, 3.5f, 4f), parse("-1,2 3.5,4"))
+        for (count in listOf(4, 5, 16, 17, 1025)) {
+            val expected = FloatArray(count * 2) { it.toFloat() }
+            assertContentEquals(expected, parse(expected.joinToString(" ")))
+        }
+        assertFailsWith<SVGParseException> { parse("1,2 3") }
+        assertFailsWith<SVGParseException> { parse("1,2 invalid") }
+    }
+
     @Test
     fun nestedViewportsKeepPercentageLengthsLocal() {
         val bitmap =

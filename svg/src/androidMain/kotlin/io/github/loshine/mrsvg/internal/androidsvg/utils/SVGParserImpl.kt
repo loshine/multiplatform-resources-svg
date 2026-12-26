@@ -988,27 +988,28 @@ internal class SVGParserImpl(
 
     private fun parsePoints(value: String, tag: String): FloatArray {
         val scan = TextScanner(value)
-        val points = buildList {
-            while (!scan.empty()) {
-                val x = scan.nextFloat()
-                if (x.isNaN()) {
-                    throw SVGParseException(
-                        "Invalid <$tag> points attribute. Non-coordinate content found in list.",
-                    )
-                }
-                val y = scan.possibleNextFloat()
-                if (y.isNaN()) {
-                    throw SVGParseException(
-                        "Invalid <$tag> points attribute. There should be an even number of " +
-                            "coordinates.",
-                    )
-                }
-                scan.skipCommaWhitespace()
-                add(x)
-                add(y)
+        var points = FloatArray(8)
+        var size = 0
+        while (!scan.empty()) {
+            val x = scan.nextFloat()
+            if (x.isNaN()) {
+                throw SVGParseException(
+                    "Invalid <$tag> points attribute. Non-coordinate content found in list.",
+                )
             }
+            val y = scan.possibleNextFloat()
+            if (y.isNaN()) {
+                throw SVGParseException(
+                    "Invalid <$tag> points attribute. There should be an even number of " +
+                        "coordinates.",
+                )
+            }
+            scan.skipCommaWhitespace()
+            if (size == points.size) points = points.copyOf(size * 2)
+            points[size++] = x
+            points[size++] = y
         }
-        return points.toFloatArray()
+        return if (size == points.size) points else points.copyOf(size)
     }
 
     private fun parseAttributesTextPosition(obj: TextPositionedContainer, attributes: Attributes) =
