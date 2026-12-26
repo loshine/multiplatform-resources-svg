@@ -1,0 +1,92 @@
+package io.github.loshine.mrsvg
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import com.sun.management.ThreadMXBean
+import io.github.loshine.mrsvg.internal.androidsvg.utils.SVGParserImpl
+import io.github.loshine.mrsvg.internal.androidsvg.utils.Style
+import java.io.File
+import java.lang.management.ManagementFactory
+import java.util.Locale
+import kotlin.test.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Run with `./gradlew :svg:testAndroidHostTest --rerun -PsvgBenchmark`. Compare medians on the same
+ * host and JDK. Allocations cover the calling JVM thread only, excluding native graphics memory.
+ * Timings are diagnostic and have no pass threshold.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SvgBenchmark {
+    @Volatile private var sink: Any? = null
+
+    @Test
+    fun allocationsAndTime() {
+        val style = Style()
+        measure("style", 50_000) { Style() }
+        measure("reset", 50_000) {
+            style.resetNonInheritingProperties(false)
+            style
+        }
+        val lengths = arrayOf("123.456", "140", "16.75", "256.5")
+        var index = 0
+        measure("length", 50_000) { SVGParserImpl.parseLength(lengths[index++ % lengths.size]) }
+
+        val path = """<path d="M10 10h30v30z"/>"""
+        val rect = """<rect x="12.25" y="13.75" width="120" height="100"/>"""
+        val rects = svg(rect.repeat(64))
+        val paths = svg(path.repeat(64))
+        val example =
+            File("../composeApp/src/commonMain/composeResources/drawable/compose-multiplatform.svg")
+                .readBytes()
+        measure("decode-64-rects", 40) { AndroidSvgDecoder.decode(rects) }
+        measure("decode-64-paths", 40) { AndroidSvgDecoder.decode(paths) }
+        measure("decode-example", 100) { AndroidSvgDecoder.decode(example) }
+        render("draw-path", svg(path))
+        render("draw-example", example)
+    }
+
+    private fun svg(body: String) =
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">$body</svg>"""
+            .toByteArray()
+
+    private fun render(name: String, bytes: ByteArray) {
+        val document = AndroidSvgDecoder.decode(bytes)
+        val canvas = Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
+        measure(name, 50) { document.renderToCanvas(canvas, 64f, 64f) }
+    }
+
+    private fun measure(name: String, count: Int, operation: () -> Any) {
+        val bean = ManagementFactory.getThreadMXBean() as ThreadMXBean
+        check(bean.isThreadAllocatedMemoryEnabled)
+        val bytes = LongArray(7)
+        val nanos = LongArray(7)
+        for (round in -4 until bytes.size) {
+            val before = bean.currentThreadAllocatedBytes
+            val start = System.nanoTime()
+            repeat(count) { sink = operation() }
+            val elapsed = System.nanoTime() - start
+            val allocated = bean.currentThreadAllocatedBytes - before
+            if (round >= 0) {
+                bytes[round] = allocated
+                nanos[round] = elapsed
+            }
+        }
+        bytes.sort()
+        nanos.sort()
+        println(
+            String.format(
+                Locale.ROOT,
+                "MRSVG %s %.1f B/op %.1f ns/op",
+                name,
+                bytes[bytes.size / 2].toDouble() / count,
+                nanos[nanos.size / 2].toDouble() / count,
+            ),
+        )
+    }
+}

@@ -67,6 +67,12 @@ tasks
     .withType<Test>()
     .matching { it.name.contains("AndroidHostTest", ignoreCase = true) }
     .configureEach {
+        if (providers.gradleProperty("svgBenchmark").isPresent) {
+            filter.includeTestsMatching("io.github.loshine.mrsvg.SvgBenchmark")
+            testLogging.showStandardStreams = true
+        } else {
+            exclude("**/SvgBenchmark.class")
+        }
         jvmArgs(
             "--add-opens=java.base/java.io=ALL-UNNAMED",
             "--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
