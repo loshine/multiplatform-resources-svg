@@ -53,6 +53,27 @@ class SvgRegressionTest {
     }
 
     @Test
+    fun repeatedPathUsesKeepFillRulesAndClipTransformsIsolated() {
+        val body =
+            """
+            <defs>
+                <path id="ring" d="M0 0H24V24H0Z M6 6H18V18H6Z"/>
+                <clipPath id="clip"><use href="#ring" transform="translate(30 0)"/></clipPath>
+            </defs>
+            <use href="#ring" fill-rule="evenodd" fill="red"/>
+            <rect width="100" height="100" clip-path="url(#clip)" fill="blue"/>
+            <use href="#ring" x="60" fill-rule="nonzero" fill="green"/>
+            """
+        val bitmap = render(body)
+        assertEquals(Color.RED, bitmap.getPixel(3, 3))
+        assertEquals(Color.TRANSPARENT, bitmap.getPixel(12, 12))
+        assertEquals(Color.BLUE, bitmap.getPixel(33, 3))
+        assertEquals(Color.rgb(0, 128, 0), bitmap.getPixel(72, 12))
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">$body</svg>"""
+        assertResizesMatchFreshDocument(svg.toByteArray())
+    }
+
+    @Test
     fun resizedSvgzKeepsSynthesizedViewBox() {
         val xml =
             """

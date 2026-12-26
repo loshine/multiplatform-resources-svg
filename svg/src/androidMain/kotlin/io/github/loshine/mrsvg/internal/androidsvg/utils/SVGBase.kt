@@ -23,6 +23,7 @@ import io.github.loshine.mrsvg.internal.androidsvg.RenderOptions
 import io.github.loshine.mrsvg.internal.androidsvg.SVGExternalFileResolver
 import io.github.loshine.mrsvg.internal.androidsvg.SVGParseException
 import io.github.loshine.mrsvg.internal.androidsvg.utils.CSSParser.Ruleset
+import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -427,6 +428,7 @@ internal class SVGBase(val externalFileResolver: SVGExternalFileResolver?) {
 
     class Path : GraphicsElement("path") {
         var d: PathDefinition? = null
+        var drawPath: WeakReference<android.graphics.Path>? = null
         var pathLength: Float? = null
     }
 

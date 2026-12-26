@@ -106,6 +106,21 @@ class SvgBenchmark {
         resize("resize-example", example, 10)
         resize("resize-64-paths", paths, 6)
 
+        // Exercise path conversion separately from simple triangles and from the first draw.
+        val curves =
+            (0 until 64).joinToString("") {
+                val x = it % 8 * 20
+                val y = it / 8 * 20
+                """<path transform="translate($x $y)" d="M2 10C2 4 4 2 10 2S18 4 18 10A8 8 0 0 1 2 10ZM6 10Q10 15 14 10T6 10Z"/>"""
+            }
+        val curvedPaths = svg(curves)
+        val firstCanvas = Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
+        measure("decode-draw-curves", 3) {
+            AndroidSvgDecoder.decode(curvedPaths).renderToCanvas(firstCanvas, 64f, 64f)
+        }
+        render("draw-curves", curvedPaths, 5)
+        resize("resize-curves", curvedPaths, 5)
+
         val allocations = ManagementFactory.getThreadMXBean() as ThreadMXBean
         PainterBenchmark(RuntimeEnvironment.getApplication()) {
                 allocations.currentThreadAllocatedBytes

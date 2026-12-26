@@ -98,6 +98,7 @@ import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.TextAnchor
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.TextDecoration
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.TextDirection
 import io.github.loshine.mrsvg.internal.androidsvg.utils.Style.VectorEffect
+import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.acos
@@ -1169,7 +1170,11 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
 
         applyTransform(obj)
 
-        val path = makePathAndBoundingBox(obj)
+        // Clip and text paths apply transforms in place, so only cache ordinary draws.
+        val path =
+            obj.drawPath?.get()
+                ?: PathConverter(obj.d).path.also { obj.drawPath = WeakReference(it) }
+        if (obj.boundingBox == null) obj.boundingBox = calculatePathBounds(path)
         path.fillType = fillType(state.style.fillRule)
         drawShape(obj) {
             fillAndStroke(obj, path)
