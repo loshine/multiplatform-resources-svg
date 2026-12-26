@@ -146,6 +146,76 @@ class AndroidSvgPainterTest {
     }
 
     @Test
+    fun growingBitmapReusesCapacityButDrawsAtExactSize() {
+        val svg =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1" preserveAspectRatio="none">
+                <rect width="1" height="1" fill="red"/>
+            </svg>"""
+        val painter = AndroidSvgPainter(AndroidSvgDecoder.decode(svg.toByteArray()), Density(1f))
+        val cache = painter.drawCache
+        renderPainterToBitmap(painter, 65, 37, 1f)
+        assertEquals(65, cache.cachedImage?.width)
+        val grown = renderPainterToBitmap(painter, 66, 37, 1f)
+        val backing = assertNotNull(cache.cachedImage)
+        assertEquals(72, backing.width)
+        assertEquals(37, backing.height)
+        assertEquals(IntSize(66, 37), cache.cachedSize)
+        assertEquals(AndroidColor.RED, grown.getPixel(32, 18))
+        assertEquals(AndroidColor.TRANSPARENT, grown.getPixel(33, 18))
+
+        val reused = renderPainterToBitmap(painter, 72, 37, 1f)
+        assertSame(backing, cache.cachedImage)
+        assertEquals(IntSize(72, 37), cache.cachedSize)
+        assertEquals(AndroidColor.RED, reused.getPixel(35, 18))
+        val smaller = renderPainterToBitmap(painter, 66, 37, 1f)
+        assertEquals(AndroidColor.TRANSPARENT, smaller.getPixel(35, 18))
+    }
+
+    @Test
+    fun scaledDrawDoesNotSampleOutsideTheActiveCacheArea() {
+        val svg =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1" preserveAspectRatio="none">
+                <rect width="2" height="1" fill="red"/>
+                <rect x="1.8" width="0.2" height="1" fill="blue"/>
+            </svg>"""
+        val doc = AndroidSvgDecoder.decode(svg.toByteArray())
+        val painter = AndroidSvgPainter(doc, Density(1f))
+
+        fun pixels(source: AndroidSvgPainter): Bitmap {
+            val image = ImageBitmap(132, 74)
+            val canvas = Canvas(image)
+            canvas.scale(2f, 2f)
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(66f, 37f)) {
+                with(source) { draw(Size(66f, 37f)) }
+            }
+            return image.asAndroidBitmap()
+        }
+        val expected = pixels(AndroidSvgPainter(doc, Density(1f)))
+        renderPainterToBitmap(painter, 65, 36, 1f)
+        assertTrue(expected.sameAs(pixels(painter)), "scaled padded bitmap")
+        renderPainterToBitmap(painter, 100, 72, 1f)
+        assertTrue(expected.sameAs(pixels(painter)), "scaled reused bitmap")
+    }
+
+    @Test
+    fun growingBitmapRespectsEdgeAndPixelLimits() {
+        val svg =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0H1V1Z"/></svg>"""
+        val doc = AndroidSvgDecoder.decode(svg.toByteArray())
+        for (painter in
+            listOf(
+                AndroidSvgPainter(doc, Density(1f), maxBitmapEdge = 69),
+                AndroidSvgPainter(doc, Density(1f), maxBitmapPixels = 68L * 68),
+            )) {
+            renderPainterToBitmap(painter, 64, 64, 1f)
+            renderPainterToBitmap(painter, 68, 68, 1f)
+            val backing = assertNotNull(painter.drawCache.cachedImage)
+            assertEquals(68, backing.width)
+            assertEquals(68, backing.height)
+        }
+    }
+
+    @Test
     fun sharedDocumentDoesNotLeakStaleBoundingBoxAcrossViewportResize() {
         val svgXml =
             """
@@ -375,9 +445,7 @@ class AndroidSvgPainterTest {
     }
 
     @Test
-    fun drawTimeRuntimeExceptionDegradesToBlankAndRestoresCanvasSaveDepth() {
-        // AndroidSVG 1.4 parses stop-color="currentColor" successfully but throws
-        // ClassCastException during renderToCanvas.
+    fun gradientInheritsCurrentColorFromSvgRoot() {
         val currentColorGradientSvg =
             """
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" color="#FF0000">
@@ -396,9 +464,12 @@ class AndroidSvgPainterTest {
         val painter = AndroidSvgPainter(doc, Density(1f))
 
         val rendered = renderPainterToBitmap(painter, width = 20, height = 20, density = 1f)
-        assertEquals(0, AndroidColor.alpha(rendered.getPixel(10, 10)))
+        assertTrue(AndroidColor.red(rendered.getPixel(1, 10)) > 200)
+        assertTrue(AndroidColor.blue(rendered.getPixel(18, 10)) > 200)
+    }
 
-        // Also verify unbalanced save() depth before a throw is restored cleanly.
+    @Test
+    fun drawTimeRuntimeExceptionDegradesToBlankAndRestoresCanvasSaveDepth() {
         var saveDepthBeforeThrow = -1
         var saveDepthAfterSecondDraw = -1
         var shouldThrow = true
@@ -415,6 +486,7 @@ class AndroidSvgPainterTest {
                         saveDepthBeforeThrow = canvas.saveCount
                         canvas.save()
                         canvas.save()
+                        canvas.drawColor(AndroidColor.RED)
                         throw IllegalStateException("simulated AndroidSVG draw failure")
                     } else {
                         saveDepthAfterSecondDraw = canvas.saveCount
@@ -422,7 +494,8 @@ class AndroidSvgPainterTest {
                 }
             }
         val throwingPainter = AndroidSvgPainter(throwingDoc, Density(1f))
-        renderPainterToBitmap(throwingPainter, width = 20, height = 20, density = 1f)
+        val rendered = renderPainterToBitmap(throwingPainter, width = 20, height = 20, density = 1f)
+        assertEquals(0, AndroidColor.alpha(rendered.getPixel(10, 10)))
         shouldThrow = false
         // Resize to trigger a fresh render onto the same cached offscreen Canvas.
         renderPainterToBitmap(throwingPainter, width = 16, height = 16, density = 1f)

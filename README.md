@@ -84,14 +84,14 @@ fun MyIcon() {
 ## Notes & Limitations
 
 - **Simple icons**: For simple monochrome or flat UI icons, prefer Android Vector Drawable (`.xml`) with Compose Multiplatform's built-in `painterResource`—it renders natively as Compose `ImageVector` across all platforms with zero extra runtime dependencies.
-- **Cross-platform engine differences**: Android renders SVGs with **AndroidSVG 1.4** (SVG 1.1 subset; `<filter>` elements are not supported), while non-Android targets render with **Skia** (`SVGDOM`). Android preserves the SVG's declared or default `preserveAspectRatio` (`xMidYMid meet`) per SVG 1.1, whereas Skia's `SvgPainter` forces `none`. Advanced SVG 2 features or subtle CSS/text layout details may also differ between Android and Skia targets.
+- **Cross-platform engine differences**: Android renders SVGs with a **vendored AndroidSVG** (SVG 1.1 subset, including `<filter>`; a filter that uses `feConvolveMatrix`, `feDropShadow` or `feTile` is ignored as a whole), while non-Android targets render with **Skia** (`SVGDOM`). Android preserves the SVG's declared or default `preserveAspectRatio` (`xMidYMid meet`) per SVG 1.1, whereas Skia's `SvgPainter` forces `none`. Advanced SVG 2 features or subtle CSS/text layout details may also differ between Android and Skia targets.
 - **Android bitmap cap**: To prevent `OutOfMemoryError` and GPU texture limit crashes on extreme draw sizes, each Android painter caps its own ARGB_8888 backing bitmap at 4096 px per edge and ~16 MiB total pixels, downsampling proportionally via canvas scale when exceeded (multiple active painters and reallocation spikes still accumulate).
 
 ## Acknowledgments
 
 This library wouldn't be possible without the following amazing open-source project:
 
-- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): A powerful SVG rendering library for Android.
+- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): A powerful SVG rendering library for Android. A modified copy of its source is [vendored](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md) in this library under the Apache License 2.0.
 
 ## License
 

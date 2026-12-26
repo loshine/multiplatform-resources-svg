@@ -84,14 +84,14 @@ fun MyIcon() {
 ## 使用说明与限制
 
 - **简单图标建议**：对于简单的单色或扁平 UI 图标，建议优先转为 Android Vector Drawable（`.xml`）并直接使用 Compose Multiplatform 内置的 `painterResource`，可在全平台原生以 `ImageVector` 渲染且零额外依赖。
-- **跨平台渲染引擎差异**：Android 端使用 **AndroidSVG 1.4**（支持 SVG 1.1 子集，**不支持 `<filter>` 滤镜**），其他平台使用 **Skia**（`SVGDOM`）。Android 端按 SVG 1.1 规范保留 SVG 自身声明或默认的 `preserveAspectRatio`（`xMidYMid meet`），而 Skia `SvgPainter` 会强制拉伸为 `none`；部分 SVG 2 特性或细微 CSS/文字排版在 Android 与 Skia 间也可能存在差异。
+- **跨平台渲染引擎差异**：Android 端使用 **内置的 AndroidSVG 源码**（支持 SVG 1.1 子集，包括 `<filter>` 滤镜；**滤镜中含有 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 时会忽略整个滤镜**），其他平台使用 **Skia**（`SVGDOM`）。Android 端按 SVG 1.1 规范保留 SVG 自身声明或默认的 `preserveAspectRatio`（`xMidYMid meet`），而 Skia `SvgPainter` 会强制拉伸为 `none`；部分 SVG 2 特性或细微 CSS/文字排版在 Android 与 Skia 间也可能存在差异。
 - **Android 缓存尺寸上限**：为防止超大绘制尺寸引发 OOM 或超出 GPU 纹理上限，Android 端每个 `Painter` 实例的 ARGB_8888 后备位图限制单边最大 4096 px 且总像素不超过约 16 MiB，超出时保持逻辑坐标系并按比例缩放离屏画布降采样（多个同时存在的 `Painter` 及重分配峰值仍会累加）。
 
 ## 致谢
 
 感谢以下优秀的开源项目，为本库提供了核心支持：
 
-- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): 为 Android 平台提供了强大的 SVG 渲染能力。
+- [AndroidSVG](https://bigbadaboom.github.io/androidsvg/): 为 Android 平台提供了强大的 SVG 渲染能力。本库按 Apache License 2.0 [内置了其源码的修改版](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md)。
 
 ## 许可证
 
