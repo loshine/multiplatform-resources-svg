@@ -383,6 +383,27 @@ class SvgRegressionTest {
     }
 
     @Test
+    fun radialGradientDefaultsEachMissingFocusCoordinateToItsCenter() {
+        fun gradient(focus: String) =
+            render(
+                """
+                <defs>
+                    <radialGradient id="g" cx="25%" cy="35%" r="50%" $focus>
+                        <stop offset="0" stop-color="red"/>
+                        <stop offset="1" stop-color="blue"/>
+                    </radialGradient>
+                </defs>
+                <rect width="100" height="100" fill="url(#g)"/>
+                """,
+            )
+
+        val explicit = gradient("""fx="25%" fy="35%" """)
+        for (focus in listOf("", "fx='25%'", "fy='35%'")) {
+            assertEquals(true, explicit.sameAs(gradient(focus)), focus)
+        }
+    }
+
+    @Test
     fun gradientStopsResolveCurrentColorFromTheirOwnStyles() {
         val bitmap =
             render(

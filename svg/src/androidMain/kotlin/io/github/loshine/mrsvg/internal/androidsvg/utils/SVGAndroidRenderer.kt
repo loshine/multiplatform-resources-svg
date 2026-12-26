@@ -2675,8 +2675,8 @@ internal class SVGAndroidRenderer(private var canvas: Canvas, private val docume
             cx = gradient.cx?.floatValue(this, 1f) ?: 0.5f
             cy = gradient.cy?.floatValue(this, 1f) ?: 0.5f
             r = gradient.r?.floatValue(this, 1f) ?: 0.5f
-            fx = gradient.fx?.floatValue(this, 1f) ?: 0.5f
-            fy = gradient.fy?.floatValue(this, 1f) ?: 0.5f
+            fx = gradient.fx?.floatValue(this, 1f) ?: cx
+            fy = gradient.fy?.floatValue(this, 1f) ?: cy
             fr = gradient.fr?.floatValue(this, 1f) ?: 0f
         }
 
