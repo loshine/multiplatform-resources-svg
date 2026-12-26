@@ -20,6 +20,26 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SvgRegressionTest {
     @Test
+    fun shapesKeepInheritedAndExplicitPaintWhenGeometryComesFirst() {
+        val bitmap =
+            render(
+                """
+                <style>.accent { fill: lime; }</style>
+                <g fill="blue">
+                    <path id="p" d="M0 0h20v20H0z"/>
+                    <rect x="20" width="20" height="20" fill="red"/>
+                    <circle cx="50" cy="10" r="10" class="accent"/>
+                    <polygon points="60,0 80,0 80,20 60,20" style="fill: yellow"/>
+                </g>
+                """,
+            )
+        assertEquals(Color.BLUE, bitmap.getPixel(10, 10))
+        assertEquals(Color.RED, bitmap.getPixel(30, 10))
+        assertEquals(Color.GREEN, bitmap.getPixel(50, 10))
+        assertEquals(Color.YELLOW, bitmap.getPixel(70, 10))
+    }
+
+    @Test
     fun lengthSuffixesPreserveUnitsAndScientificNotation() {
         assertEquals(LengthUnit.px, SVGParserImpl.parseLength("1").unit)
         assertEquals(125f, SVGParserImpl.parseLength("1.25e2").value)

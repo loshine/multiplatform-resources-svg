@@ -1271,6 +1271,7 @@ internal class SVGParserImpl(
                 attribute == SVGAttr.style -> parseStyle(obj, value)
                 attribute == SVGAttr.`class` ->
                     obj.classNames = CSSParser.parseClassAttribute(value)
+                obj is SVGBase.GraphicsElement && attribute.isNonStyleGraphicsAttribute() -> {}
                 else -> {
                     val style = obj.baseStyle ?: Style().also { obj.baseStyle = it }
                     style.processStyleProperty(
@@ -1280,6 +1281,30 @@ internal class SVGParserImpl(
                     )
                 }
             }
+        }
+
+    /** Avoid allocating a Style for shapes that only specify geometry and inherit their paint. */
+    private fun SVGAttr.isNonStyleGraphicsAttribute(): Boolean =
+        when (this) {
+            SVGAttr.d,
+            SVGAttr.pathLength,
+            SVGAttr.points,
+            SVGAttr.x,
+            SVGAttr.y,
+            SVGAttr.width,
+            SVGAttr.height,
+            SVGAttr.x1,
+            SVGAttr.y1,
+            SVGAttr.x2,
+            SVGAttr.y2,
+            SVGAttr.cx,
+            SVGAttr.cy,
+            SVGAttr.r,
+            SVGAttr.rx,
+            SVGAttr.ry,
+            SVGAttr.transform,
+            SVGAttr.UNSUPPORTED -> true // Includes id, handled by parseAttributesCore.
+            else -> false
         }
 
     /** Parse the attributes that a <switch> element looks at. */
