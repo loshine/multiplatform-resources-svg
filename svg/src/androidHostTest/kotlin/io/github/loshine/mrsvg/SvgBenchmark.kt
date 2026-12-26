@@ -83,6 +83,26 @@ class SvgBenchmark {
         render("draw-transformed", svg("""<g transform="scale(0.95)">$transformed</g>"""), 5)
         render("draw-plain", svg("""<text y="40" font-size="24">Hello</text>"""), 20)
         render("draw-spaces", svg("""<text y="40" font-size="24">  A   B  </text>"""), 20)
+
+        val gradient =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+                <defs>
+                    <linearGradient id="g">
+                        <stop offset="0" stop-color="red"/>
+                        <stop offset="1" stop-color="blue"/>
+                    </linearGradient>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#g)"/>
+            </svg>
+            """
+                .toByteArray()
+        render("draw-gradient", gradient, 20)
+        resize("resize-gradient", gradient, 20)
+        resize("resize-path", icon, 40)
+        resize("resize-svgz", svgz, 40)
+        resize("resize-example", example, 10)
+        resize("resize-64-paths", paths, 6)
     }
 
     private fun svg(body: String) =
@@ -93,6 +113,18 @@ class SvgBenchmark {
         val document = AndroidSvgDecoder.decode(bytes)
         val canvas = Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
         measure(name, count) { document.renderToCanvas(canvas, 64f, 64f) }
+    }
+
+    /** Alternate logical viewports on one document. Each operation is one render. */
+    private fun resize(name: String, bytes: ByteArray, count: Int) {
+        val document = AndroidSvgDecoder.decode(bytes)
+        val canvas = Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
+        var small = false
+        measure(name, count) {
+            small = !small
+            if (small) document.renderToCanvas(canvas, 32f, 48f)
+            else document.renderToCanvas(canvas, 64f, 64f)
+        }
     }
 
     private fun measure(name: String, count: Int, operation: () -> Any) {
