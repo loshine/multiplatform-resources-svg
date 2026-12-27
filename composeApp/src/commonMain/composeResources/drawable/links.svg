@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120" viewBox="0 0 200 120">
+  <view id="detail" viewBox="70 30 60 60"/>
+  <rect x="59" y="19" width="82" height="82" rx="22" fill="#5946CB"/>
+  <a xlink:href="#detail">
+    <path d="M80 80L120 40M82 40H120V78" stroke="#FFF7D5" stroke-width="10"
+        stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </a>
+</svg>

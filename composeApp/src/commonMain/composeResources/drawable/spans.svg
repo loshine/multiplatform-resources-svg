@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <path d="M31 29H169M31 82H169" stroke="#C1B2D7" stroke-width="2" stroke-dasharray="4 4"/>
+  <path d="M33 44V68M167 44V68" stroke="#9082BA" stroke-width="4" stroke-linecap="round"/>
+  <text x="100" y="79" font-size="54" font-weight="bold" text-anchor="middle" fill="#252652">S<tspan fill="#F25640">V</tspan><tspan fill="#5449C9">G</tspan></text>
+</svg>

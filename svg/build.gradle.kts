@@ -19,7 +19,12 @@ kotlin {
 
     android {
         namespace = "io.github.loshine.svg.mrsvg"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            version =
+                release(libs.versions.android.compileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+                }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         withHostTest { isIncludeAndroidResources = true }
@@ -40,10 +45,14 @@ kotlin {
     applyDefaultHierarchyTemplate {
         common {
             group("nonAndroid") {
-                withIos()
-                withJvm()
-                withJs()
-                withWasmJs()
+                group("blocking") {
+                    withIos()
+                    withJvm()
+                }
+                group("web") {
+                    withJs()
+                    withWasmJs()
+                }
             }
         }
     }

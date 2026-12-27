@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="light" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+      <feDiffuseLighting surfaceScale="12" lighting-color="#FFD55C">
+        <feDistantLight azimuth="225" elevation="50"/>
+      </feDiffuseLighting>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>
+  </defs>
+  <rect x="40" y="20" width="120" height="80" rx="30" fill="#242755"/>
+  <rect x="40" y="20" width="120" height="80" rx="30" filter="url(#light)"/>
+</svg>

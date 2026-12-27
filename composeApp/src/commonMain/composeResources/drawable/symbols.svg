@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <symbol id="heart" viewBox="0 0 100 100">
+      <path d="M50 90L10 50C-15 18 25 -10 50 22C75 -10 115 18 90 50Z"/>
+    </symbol>
+  </defs>
+  <g fill="#FFD1C8">
+    <circle cx="34" cy="60" r="15"/>
+    <circle cx="78" cy="60" r="27"/>
+    <circle cx="146" cy="60" r="39"/>
+  </g>
+  <use xlink:href="#heart" x="22" y="48" width="24" height="24" fill="#FF977D"/>
+  <use xlink:href="#heart" x="54" y="36" width="48" height="48" fill="#FF6448"/>
+  <use xlink:href="#heart" x="110" y="24" width="72" height="72" fill="#E02F57"/>
+</svg>

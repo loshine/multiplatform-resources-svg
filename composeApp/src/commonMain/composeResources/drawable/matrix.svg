@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="mono">
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+  <rect x="29" y="26" width="21" height="68" fill="#3A37C4"/>
+  <rect x="50" y="26" width="21" height="68" fill="#FF6746"/>
+  <rect x="71" y="26" width="21" height="68" fill="#FFCE47"/>
+  <g filter="url(#mono)">
+    <rect x="109" y="26" width="21" height="68" fill="#3A37C4"/>
+    <rect x="130" y="26" width="21" height="68" fill="#FF6746"/>
+    <rect x="151" y="26" width="21" height="68" fill="#FFCE47"/>
+  </g>
+</svg>
