@@ -1,12 +1,13 @@
 # Multiplatform Resources SVG
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.loshine/multiplatform-resources-svg.svg)](https://central.sonatype.com/artifact/io.github.loshine/multiplatform-resources-svg)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](http://www.apache.org/licenses/LICENSE-2.0)
-[![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blueviolet?logo=kotlin)](https://kotlinlang.org/docs/multiplatform.html)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.loshine/multiplatform-resources-svg?style=flat&logo=apachemaven&logoColor=white&label=Maven%20Central&color=2563EB)](https://central.sonatype.com/artifact/io.github.loshine/multiplatform-resources-svg)
+[![CI on main](https://img.shields.io/github/actions/workflow/status/loshine/multiplatform-resources-svg/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI%20%28main%29)](https://github.com/loshine/multiplatform-resources-svg/actions/workflows/ci.yml?query=branch%3Amain)
+[![Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-475569?style=flat)](LICENSE)
+[![Kotlin Multiplatform – Android, iOS, JVM, JS, Wasm](https://img.shields.io/badge/KMP-Android%20%C2%B7%20iOS%20%C2%B7%20JVM%20%C2%B7%20JS%20%C2%B7%20Wasm-7F52FF?style=flat&logo=kotlin&logoColor=white)](#supported-targets)
 
 [中文](./README_CN.md)
 
-A Kotlin Multiplatform library that provides a unified API for rendering SVG resources, with platform-specific optimizations.
+Render SVG resources with one [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) API. [Compare Android and desktop Skia output](#rendering-comparison).
 
 ## Features
 
@@ -81,17 +82,40 @@ Try **Viewport** to compare `meet`, `slice`, and `none` on the same face. When a
 
 ## Supported Targets
 
-- **Android**
-- **iOS**
-- **JVM (Desktop)**
-- **JS**
-- **Wasm (JS)**
+| Target | SVG renderer | Initial load |
+| --- | --- | --- |
+| Android | [Vendored AndroidSVG](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md) | Asynchronous on a cache miss at runtime, synchronous in Android Studio Preview |
+| iOS, JVM (Desktop) | Skia `SVGDOM` | Reads packaged resources synchronously |
+| JS, Wasm (JS) | Skia `SVGDOM` | Loads asynchronously with a blank placeholder |
+
+## Rendering comparison
+
+Each pair shows **AndroidSVG on the left and desktop Skia on the right**. Both use the [same SVG files](composeApp/src/commonMain/composeResources/drawable). The smiley's proportions and the star's shadow look similar. Look at the cherries, the arrowhead and the lettering for more pronounced differences.
+
+[![Eight pairs showing aspect ratio, CSS, markers, text, embedded images, symbols, displacement and shadows](docs/rendering/android-vs-desktop.png)](docs/rendering/android-vs-desktop-all.png)
+
+**[View all 38 pairs at full resolution](docs/rendering/android-vs-desktop-all.png)** · 200 × 120 px per tile · Compose Resources 1.13.0 · Skiko 0.156.1
+
+The Android images come from Robolectric (API 35, native graphics) and the desktop images from the JVM on macOS arm64. iOS, JS and Wasm share the Skia rendering code but were not captured here. The table describes these specific samples.
+
+| SVG feature | AndroidSVG | Desktop Skia |
+| --- | --- | --- |
+| `preserveAspectRatio` | `meet` centers the full image, `slice` fills and crops, `none` stretches | Same layout in all three modes |
+| Class and ID selectors in `<style>` | Red cherries and a green leaf | Black cherries and leaf. The stem retains its inline style |
+| `solidColor` | Blue-violet fill and stroke | Gray fallback specified in the SVG |
+| `symbol` with `use` | Three hearts of different sizes on discs | Only the discs. Referencing a path directly with `use` works in the reuse sample |
+| `marker` | Dots and an arrowhead on the line | Line only |
+| `switch` | Green check mark from the fallback branch inside the ring | Empty ring |
+| `text`, `tspan`, `textPath`, `tref` | Colored letters, curved text and referenced text | Only the guides or the arc |
+| Embedded PNG in `image` and `feImage` | Color image in a square and a circle | The underlying cross and solid disc remain visible |
+| Masks, displacement and lighting | The masked curve is intact and the highlights are golden | The curve is clipped at the top and bottom, the waves shift and the highlights look paler |
+
+**For consistent exports**, set key colors directly with `fill` and `stroke`. Convert lettering and arrowheads to paths when their appearance must stay fixed. See [reuse.svg](composeApp/src/commonMain/composeResources/drawable/reuse.svg) for path reuse. Android skips the entire filter if it contains `feConvolveMatrix`, `feDropShadow` or `feTile`. For shadows, see how [shadow.svg](composeApp/src/commonMain/composeResources/drawable/shadow.svg) combines blur, offset and merge operations.
 
 ## Notes & Limitations
 
 - **Simple icons**: For simple monochrome or flat UI icons, prefer Android Vector Drawable (`.xml`) with Compose Multiplatform's built-in `painterResource`—it renders natively as Compose `ImageVector` across all platforms with zero extra runtime dependencies.
 - **Aspect ratio.** Compose's `contentScale` determines the drawing bounds. Within those bounds, both renderers honor the SVG's `preserveAspectRatio` (default `xMidYMid meet`). Use `slice` to fill and crop, or `none` to stretch.
-- **Renderer differences.** Android uses a vendored AndroidSVG implementation. It skips an entire filter if it contains `feConvolveMatrix`, `feDropShadow` or `feTile`. Other targets use Skia's `SVGDOM`. CSS, text, embedded images and filter effects may differ between engines.
 - **Bitmap limits.** Each painter limits its backing bitmap to 4096 px per side and 4,194,304 pixels (16 MiB for ARGB_8888). Larger images keep their logical viewport and render at reduced resolution. Multiple painters and reallocations can increase total memory usage.
 
 ## Acknowledgments

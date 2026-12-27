@@ -1,12 +1,13 @@
 # Multiplatform Resources SVG
 
-[![Maven Central](https://img.shields.io/maven-central/v/io.github.loshine/multiplatform-resources-svg.svg)](https://central.sonatype.com/artifact/io.github.loshine/multiplatform-resources-svg)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](http://www.apache.org/licenses/LICENSE-2.0)
-[![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin-Multiplatform-blueviolet?logo=kotlin)](https://kotlinlang.org/docs/multiplatform.html)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.loshine/multiplatform-resources-svg?style=flat&logo=apachemaven&logoColor=white&label=Maven%20Central&color=2563EB)](https://central.sonatype.com/artifact/io.github.loshine/multiplatform-resources-svg)
+[![主分支 CI](https://img.shields.io/github/actions/workflow/status/loshine/multiplatform-resources-svg/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI%20%28main%29)](https://github.com/loshine/multiplatform-resources-svg/actions/workflows/ci.yml?query=branch%3Amain)
+[![Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-475569?style=flat)](LICENSE)
+[![Kotlin Multiplatform – Android, iOS, JVM, JS, Wasm](https://img.shields.io/badge/KMP-Android%20%C2%B7%20iOS%20%C2%B7%20JVM%20%C2%B7%20JS%20%C2%B7%20Wasm-7F52FF?style=flat&logo=kotlin&logoColor=white)](#支持的平台)
 
 [English](./README.md)
 
-一个 Kotlin Multiplatform 库，为 SVG 资源渲染提供统一的 API，并针对特定平台进行了优化。
+使用同一套 [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) API 加载和绘制 SVG 资源。查看 [Android 与桌面 Skia 的渲染对照](#跨平台渲染对照)。
 
 ## 特性
 
@@ -81,17 +82,40 @@ fun MyIcon() {
 
 ## 支持的平台
 
-- **Android**
-- **iOS**
-- **JVM (Desktop)**
-- **JS**
-- **Wasm (JS)**
+| 平台 | SVG 渲染器 | 首次加载 |
+| --- | --- | --- |
+| Android | [内置的 AndroidSVG](svg/src/androidMain/kotlin/io/github/loshine/mrsvg/internal/androidsvg/README.md) | 运行时未命中缓存时异步加载，Android Studio Preview 中同步加载 |
+| iOS、JVM（桌面） | Skia `SVGDOM` | 同步读取打包资源 |
+| JS、Wasm (JS) | Skia `SVGDOM` | 异步加载，等待期间显示空白占位 |
+
+## 跨平台渲染对照
+
+每组**左侧为 AndroidSVG，右侧为桌面 Skia**。两端使用[同一组 SVG 源文件](composeApp/src/commonMain/composeResources/drawable)。笑脸的宽高比和星星的阴影在两端接近，樱桃的颜色、折线的箭头和文字则有明显差异。
+
+[![8 组渲染对照，包括宽高比、CSS、标记、文字、嵌入图片、符号、位移和阴影](docs/rendering/android-vs-desktop.png)](docs/rendering/android-vs-desktop-all.png)
+
+**[查看全部 38 组渲染对照原图](docs/rendering/android-vs-desktop-all.png)** · 每格 200 × 120 px · Compose Resources 1.13.0 · Skiko 0.156.1
+
+Android 图像由 Robolectric（API 35，原生图形模式）生成，桌面图像来自 macOS arm64 上的 JVM。iOS、JS 和 Wasm 共用 Skia 渲染代码，本次未在这些平台采集图像。下表只描述本次示例的实际表现。
+
+| SVG 特性 | AndroidSVG | 桌面 Skia |
+| --- | --- | --- |
+| `preserveAspectRatio` | `meet` 完整居中，`slice` 铺满裁切，`none` 拉伸 | 三种模式的构图与 Android 一致 |
+| `<style>` 中的类和 ID 选择器 | 红色樱桃、绿色叶片 | 果实和叶片为黑色，枝条的内联样式仍生效 |
+| `solidColor` | 蓝紫色填充和描边 | 使用 SVG 指定的灰色后备色 |
+| `symbol` 与 `use` | 三个圆内有大小不同的心形 | 只显示底圆。直接用 `use` 引用路径的示例正常 |
+| `marker` | 折线上有圆点和箭头 | 只显示折线 |
+| `switch` | 圆环内显示备用分支的绿色对勾 | 只显示圆环 |
+| `text`、`tspan`、`textPath`、`tref` | 显示彩色字母、弧形文字和引用文字 | 只显示辅助线或弧线 |
+| `image`、`feImage` 中的内嵌 PNG | 显示彩色图片和裁成圆形的图片 | 分别露出底层的叉号和纯色圆 |
+| 蒙版、位移和光照滤镜 | 波形蒙版保留完整曲线，光照偏金黄 | 曲线上下边缘被裁切，位移波形不同，光照偏浅 |
+
+**跨平台导出时**，建议将关键颜色直接写入 `fill` 和 `stroke`，把需要固定外观的文字和箭头转为路径。复用图形可参考 [reuse.svg](composeApp/src/commonMain/composeResources/drawable/reuse.svg)。Android 遇到 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 时会跳过整个滤镜。需要阴影时可参考 [shadow.svg](composeApp/src/commonMain/composeResources/drawable/shadow.svg) 组合模糊、偏移和合并效果。
 
 ## 使用说明与限制
 
 - **简单图标建议**：对于简单的单色或扁平 UI 图标，建议优先转为 Android Vector Drawable（`.xml`）并直接使用 Compose Multiplatform 内置的 `painterResource`，可在全平台原生以 `ImageVector` 渲染且零额外依赖。
 - **宽高比**由两层设置控制。Compose 的 `contentScale` 决定绘制区域，两个渲染器都按 SVG 的 `preserveAspectRatio` 将 `viewBox` 映射到该区域。默认的 `xMidYMid meet` 会等比居中完整展示，`slice` 会等比铺满并裁切，`none` 会拉伸填满。
-- **渲染差异**仍可能出现在 CSS、文字、嵌入图片和滤镜上。Android 使用内置的 AndroidSVG，遇到包含 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 的滤镜时会忽略整个滤镜。其他平台使用 Skia 的 `SVGDOM`。
 - **位图上限**为每个 Painter 单边 4096 px、总计 4,194,304 像素（ARGB_8888 约 16 MiB）。超出时保持逻辑绘制区域并降低光栅化分辨率。多个 Painter 和位图重分配仍会增加内存占用。
 
 ## 致谢
