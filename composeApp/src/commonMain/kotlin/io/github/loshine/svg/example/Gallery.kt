@@ -33,8 +33,6 @@ private val Indigo = Color(0xFF211D54)
 
 private const val TextNote =
     "AndroidSVG renders the lettering. Desktop Skia may show only the guides. Font availability and text layout vary by platform."
-private const val RatioNote =
-    "AndroidSVG honors preserveAspectRatio. Compose’s Skia painter stretches the square viewBox to fill the wide viewport."
 
 internal val samples =
     listOf(
@@ -238,7 +236,6 @@ internal val samples =
             "Meet",
             "xMidYMid meet",
             "The whole square fits inside the frame, leaving space on both sides of the round face.",
-            RatioNote,
         ),
         Sample(
             Res.drawable.viewport_slice,
@@ -247,7 +244,6 @@ internal val samples =
             "Slice",
             "xMidYMid slice",
             "The square fills the width. The top and bottom of the round face are cropped.",
-            RatioNote,
         ),
         Sample(
             Res.drawable.viewport_none,

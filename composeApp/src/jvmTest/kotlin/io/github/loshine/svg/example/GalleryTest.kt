@@ -24,13 +24,11 @@ class GalleryTest {
     @Test
     fun detailsExplainRendererDifferencesAndKeepTheSelectedCategory() {
         rule.setContent { App() }
-        rule.onNodeWithText("Viewport").performClick()
-        rule.onNodeWithText("Meet").performClick()
-        rule
-            .onNodeWithText("AndroidSVG honors preserveAspectRatio", substring = true)
-            .assertIsDisplayed()
+        rule.onNodeWithText("Geometry").performClick()
+        rule.onNodeWithText("Line markers").performClick()
+        rule.onNodeWithText("AndroidSVG draws the markers", substring = true).assertIsDisplayed()
         rule.onNodeWithText("Close").performClick()
         rule.onNode(isDialog()).assertDoesNotExist()
-        rule.onNodeWithText("Viewport").assertIsSelected()
+        rule.onNodeWithText("Geometry").assertIsSelected()
     }
 }

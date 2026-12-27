@@ -10,8 +10,8 @@ A Kotlin Multiplatform library that provides a unified API for rendering SVG res
 
 ## Features
 
-- **Android**: Leverages [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) with an on-demand rasterizing `Painter` aligned with Compose Multiplatform's Skiko `SvgPainter`, a bounded LRU document cache, and Android Studio Preview support.
-- **Other Platforms (iOS, JVM, JS, Wasm)**: Utilizes the standard [Compose Multiplatform](https://www.jetbrains.com/lp/compose-multiplatform/) `painterResource` for seamless integration.
+- **Android** uses [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) with on-demand rasterization, a bounded LRU document cache and Android Studio Preview support.
+- **iOS, JVM, JS and Wasm** use Compose Resources to select the SVG and a Skia painter to render it. Each painter caches its last rasterized image.
 - **Unified API**: Exposes a simple `rememberSvgPainter` Composable that works across all supported targets.
 
 ## Installation
@@ -90,8 +90,9 @@ Try **Viewport** to compare `meet`, `slice`, and `none` on the same face. When a
 ## Notes & Limitations
 
 - **Simple icons**: For simple monochrome or flat UI icons, prefer Android Vector Drawable (`.xml`) with Compose Multiplatform's built-in `painterResource`—it renders natively as Compose `ImageVector` across all platforms with zero extra runtime dependencies.
-- **Cross-platform engine differences**: Android renders SVGs with a **vendored AndroidSVG** (SVG 1.1 subset, including `<filter>`; a filter that uses `feConvolveMatrix`, `feDropShadow` or `feTile` is ignored as a whole), while non-Android targets render with **Skia** (`SVGDOM`). Android preserves the SVG's declared or default `preserveAspectRatio` (`xMidYMid meet`) per SVG 1.1, whereas Skia's `SvgPainter` forces `none`. Advanced SVG 2 features or subtle CSS/text layout details may also differ between Android and Skia targets.
-- **Android bitmap cap**: To prevent `OutOfMemoryError` and GPU texture limit crashes on extreme draw sizes, each Android painter caps its own ARGB_8888 backing bitmap at 4096 px per edge and ~16 MiB total pixels, downsampling proportionally via canvas scale when exceeded (multiple active painters and reallocation spikes still accumulate).
+- **Aspect ratio.** Compose's `contentScale` determines the drawing bounds. Within those bounds, both renderers honor the SVG's `preserveAspectRatio` (default `xMidYMid meet`). Use `slice` to fill and crop, or `none` to stretch.
+- **Renderer differences.** Android uses a vendored AndroidSVG implementation. It skips an entire filter if it contains `feConvolveMatrix`, `feDropShadow` or `feTile`. Other targets use Skia's `SVGDOM`. CSS, text, embedded images and filter effects may differ between engines.
+- **Bitmap limits.** Each painter limits its backing bitmap to 4096 px per side and 4,194,304 pixels (16 MiB for ARGB_8888). Larger images keep their logical viewport and render at reduced resolution. Multiple painters and reallocations can increase total memory usage.
 
 ## Acknowledgments
 

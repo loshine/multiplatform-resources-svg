@@ -10,8 +10,8 @@
 
 ## 特性
 
-- **Android**: 基于 [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) 实现与 Compose Multiplatform Skiko `SvgPainter` 对齐的按需光栅化 `Painter`，内置有界 LRU 文档缓存并支持 Android Studio Preview。
-- **其他平台 (iOS, JVM, JS, Wasm)**: 使用标准的 [Compose Multiplatform](https://www.jetbrains.com/lp/compose-multiplatform/) `painterResource`，实现无缝集成。
+- **Android** 基于 [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) 按需光栅化，内置有界 LRU 文档缓存并支持 Android Studio Preview。
+- **iOS、JVM、JS 和 Wasm** 通过 Compose Resources 选择 SVG 资源，使用 Skia 绘制。每个 Painter 都会缓存上次绘制的位图。
 - **统一 API**: 提供简单的 `rememberSvgPainter` Composable 函数，适用于所有支持的目标平台。
 
 ## 安装
@@ -90,8 +90,9 @@ fun MyIcon() {
 ## 使用说明与限制
 
 - **简单图标建议**：对于简单的单色或扁平 UI 图标，建议优先转为 Android Vector Drawable（`.xml`）并直接使用 Compose Multiplatform 内置的 `painterResource`，可在全平台原生以 `ImageVector` 渲染且零额外依赖。
-- **跨平台渲染引擎差异**：Android 端使用 **内置的 AndroidSVG 源码**（支持 SVG 1.1 子集，包括 `<filter>` 滤镜；**滤镜中含有 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 时会忽略整个滤镜**），其他平台使用 **Skia**（`SVGDOM`）。Android 端按 SVG 1.1 规范保留 SVG 自身声明或默认的 `preserveAspectRatio`（`xMidYMid meet`），而 Skia `SvgPainter` 会强制拉伸为 `none`；部分 SVG 2 特性或细微 CSS/文字排版在 Android 与 Skia 间也可能存在差异。
-- **Android 缓存尺寸上限**：为防止超大绘制尺寸引发 OOM 或超出 GPU 纹理上限，Android 端每个 `Painter` 实例的 ARGB_8888 后备位图限制单边最大 4096 px 且总像素不超过约 16 MiB，超出时保持逻辑坐标系并按比例缩放离屏画布降采样（多个同时存在的 `Painter` 及重分配峰值仍会累加）。
+- **宽高比**由两层设置控制。Compose 的 `contentScale` 决定绘制区域，两个渲染器都按 SVG 的 `preserveAspectRatio` 将 `viewBox` 映射到该区域。默认的 `xMidYMid meet` 会等比居中完整展示，`slice` 会等比铺满并裁切，`none` 会拉伸填满。
+- **渲染差异**仍可能出现在 CSS、文字、嵌入图片和滤镜上。Android 使用内置的 AndroidSVG，遇到包含 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 的滤镜时会忽略整个滤镜。其他平台使用 Skia 的 `SVGDOM`。
+- **位图上限**为每个 Painter 单边 4096 px、总计 4,194,304 像素（ARGB_8888 约 16 MiB）。超出时保持逻辑绘制区域并降低光栅化分辨率。多个 Painter 和位图重分配仍会增加内存占用。
 
 ## 致谢
 

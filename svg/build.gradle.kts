@@ -45,10 +45,14 @@ kotlin {
     applyDefaultHierarchyTemplate {
         common {
             group("nonAndroid") {
-                withIos()
-                withJvm()
-                withJs()
-                withWasmJs()
+                group("blocking") {
+                    withIos()
+                    withJvm()
+                }
+                group("web") {
+                    withJs()
+                    withWasmJs()
+                }
             }
         }
     }
