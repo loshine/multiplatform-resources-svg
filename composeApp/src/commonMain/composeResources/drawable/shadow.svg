@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="7" dy="8" result="silhouette"/>
+      <feFlood flood-color="#362990" flood-opacity=".7"/>
+      <feComposite in2="silhouette" operator="in"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <path d="M99 10L112 40 146 44 120 66 127 98 99 81 70 98 77 66 51 44 85 40Z" fill="#FFB824" filter="url(#shadow)"/>
+</svg>

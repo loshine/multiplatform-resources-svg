@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120" viewBox="0 0 200 120">
+  <path id="arc" d="M34 85Q100 -10 166 85" stroke="#E98979" stroke-width="3" fill="none"/>
+  <text font-size="22" fill="#28234C" font-weight="bold"><textPath xlink:href="#arc" startOffset="8%">Hello, SVG!</textPath></text>
+</svg>

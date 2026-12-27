@@ -73,6 +73,12 @@ fun MyIcon() {
 }
 ```
 
+## SVG gallery
+
+Run `./gradlew :composeApp:run` to open the desktop gallery. The Android and iOS samples load the [same SVG files](composeApp/src/commonMain/composeResources/drawable). Filter by category and open a card to see a larger rendering, the SVG elements involved, and the expected result. Cards marked **Platform differences** explain how AndroidSVG and desktop Skia differ.
+
+Try **Viewport** to compare `meet`, `slice`, and `none` on the same face. When adding an SVG, register it in [Gallery.kt](composeApp/src/commonMain/kotlin/io/github/loshine/svg/example/Gallery.kt).
+
 ## Supported Targets
 
 - **Android**

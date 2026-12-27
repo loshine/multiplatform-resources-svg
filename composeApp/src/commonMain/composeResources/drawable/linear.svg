@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <linearGradient id="dawn" x2="0" y2="1">
+      <stop stop-color="#4229A0"/>
+      <stop offset=".48" stop-color="#FB4A72"/>
+      <stop offset="1" stop-color="#FFCF49"/>
+    </linearGradient>
+  </defs>
+  <path d="M37 100V78A63 63 0 0 1 163 78V100Z" fill="url(#dawn)"/>
+  <circle cx="100" cy="59" r="21" fill="#FFF4D0"/>
+  <path d="M37 78H163M37 88H163M37 96H163" stroke="#FFF0D5" stroke-width="4"/>
+</svg>

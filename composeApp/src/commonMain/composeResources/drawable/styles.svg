@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <style>
+    .fruit { fill: #f44a46; }
+    #leaf { fill: #008c73; }
+  </style>
+  <path d="M64 72Q106 57 112 18Q145 39 136 76" style="fill:none;stroke:#243259;stroke-width:5"/>
+  <path id="leaf" d="M112 18Q66 2 57 37Q90 48 112 18"/>
+  <circle class="fruit" cx="64" cy="78" r="26"/>
+  <circle class="fruit" cx="136" cy="78" r="26"/>
+</svg>

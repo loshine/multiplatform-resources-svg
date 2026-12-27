@@ -73,6 +73,12 @@ fun MyIcon() {
 }
 ```
 
+## SVG 示例画廊
+
+运行 `./gradlew :composeApp:run` 打开桌面画廊。Android 和 iOS 示例也使用[同一组 SVG](composeApp/src/commonMain/composeResources/drawable)。选择分类后，点击卡片可放大查看图形、相关元素和预期效果。标有 `Platform differences` 的卡片会说明 AndroidSVG 与桌面 Skia 的渲染差异。
+
+在 `Viewport` 分类中，可以用同一张笑脸比较 `meet`、`slice` 和 `none` 的效果。新增 SVG 时，请同时在 [Gallery.kt](composeApp/src/commonMain/kotlin/io/github/loshine/svg/example/Gallery.kt) 中登记示例。
+
 ## 支持的平台
 
 - **Android**

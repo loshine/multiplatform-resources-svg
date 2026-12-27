@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="120" viewBox="0 0 200 120">
+  <rect x="51" y="11" width="98" height="98" rx="10" fill="#FFFFFF"/>
+  <path d="M59 19L141 101M59 101L141 19" stroke="#DFD9EA" stroke-width="3"/>
+  <image x="59" y="19" width="82" height="82" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4n+Dy/5Q5g531Zu7lswAupQYczA3SMAAAAABJRU5ErkJggg=="/>
+</svg>

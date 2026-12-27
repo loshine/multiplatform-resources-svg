@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <solidColor id="ink" solid-color="#5152CC"/>
+  </defs>
+  <circle cx="68" cy="60" r="36" fill="url(#ink) #999999"/>
+  <rect x="115" y="32" width="56" height="56" rx="12" fill="none" stroke="url(#ink) #999999" stroke-width="10"/>
+</svg>

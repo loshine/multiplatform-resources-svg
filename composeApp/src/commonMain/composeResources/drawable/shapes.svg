@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <title>Balancing blocks</title>
+  <desc>A circle on a slanted beam above a blue arch.</desc>
+  <ellipse cx="100" cy="102" rx="72" ry="5" fill="#EBCFA8"/>
+  <rect x="68" y="53" width="64" height="49" rx="24" fill="#4542BE"/>
+  <rect x="68" y="79" width="64" height="23" fill="#4542BE"/>
+  <rect x="88" y="75" width="24" height="38" rx="12" fill="#FFF0D5"/>
+  <rect x="38" y="45" width="124" height="12" rx="6" fill="#192944" transform="rotate(-10 100 51)"/>
+  <circle cx="70" cy="37" r="19" fill="#FF6646"/>
+  <circle cx="130" cy="24" r="14" fill="#FFB421"/>
+</svg>

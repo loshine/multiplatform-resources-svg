@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="ripple" x="-25%" y="-25%" width="150%" height="150%">
+      <feTurbulence type="fractalNoise" baseFrequency=".025" seed="2" result="waves"/>
+      <feDisplacementMap in="SourceGraphic" in2="waves" scale="32" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <path d="M34 29H166V41H34ZM34 54H166V66H34ZM34 79H166V91H34Z" fill="#4841CA" filter="url(#ripple)"/>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="multiply" x="-10%" width="200%" color-interpolation-filters="sRGB">
+      <feOffset dx="48" result="shift"/>
+      <feFlood flood-color="#21C8EC"/>
+      <feComposite in2="shift" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="multiply"/>
+    </filter>
+  </defs>
+  <circle cx="76" cy="60" r="42" fill="#FE556A" filter="url(#multiply)"/>
+</svg>

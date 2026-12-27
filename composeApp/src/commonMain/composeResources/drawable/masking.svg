@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="white"/>
+      <stop offset="1" stop-color="black"/>
+    </linearGradient>
+    <mask id="veil">
+      <rect width="200" height="120" fill="url(#fade)"/>
+    </mask>
+  </defs>
+  <path d="M28 60Q64 -10 100 60T172 60" stroke="#662CCB" fill="none"
+      stroke-width="28" stroke-linecap="round" mask="url(#veil)"/>
+</svg>

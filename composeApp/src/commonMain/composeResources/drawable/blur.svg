@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120">
+  <defs>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <circle cx="60" cy="60" r="30" fill="#5B39DB"/>
+  <circle cx="140" cy="60" r="30" fill="#5B39DB" filter="url(#soft)"/>
+</svg>
