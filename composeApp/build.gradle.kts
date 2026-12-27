@@ -13,7 +13,12 @@ plugins {
 kotlin {
     android {
         namespace = "io.github.loshine.svg.example.shared"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        compileSdk {
+            version =
+                release(libs.versions.android.compileSdk.get().toInt()) {
+                    minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+                }
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
 
         androidResources.enable = true
@@ -50,10 +55,7 @@ kotlin {
         }
         commonTest.dependencies { implementation(libs.kotlin.test) }
         jvmTest.dependencies { implementation(libs.compose.ui.test.junit4) }
-        jvmMain.dependencies {
-            implementation(compose.desktop.currentOs)
-            implementation(libs.kotlinx.coroutinesSwing)
-        }
+        jvmMain.dependencies { implementation(libs.kotlinx.coroutinesSwing) }
     }
 }
 
