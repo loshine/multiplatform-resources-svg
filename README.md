@@ -11,7 +11,8 @@ Render SVG resources with one [Kotlin Multiplatform](https://kotlinlang.org/docs
 
 ## Features
 
-- **Android** uses [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) with on-demand rasterization, a bounded LRU document cache and Android Studio Preview support.
+- **Android** uses [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) with on-demand rasterization and a bounded LRU document cache.
+- **Compose Preview** in Android Studio supports `SvgImage` and `rememberSvgPainter` directly in `@Preview` composables. No preview-specific loading code is needed. See the [gallery example](composeApp/src/commonMain/kotlin/io/github/loshine/svg/example/App.kt#L44).
 - **iOS, JVM, JS and Wasm** use Compose Resources to select the SVG and a Skia painter to render it. Each painter caches its last rasterized image.
 - **Unified API**: Exposes a simple `rememberSvgPainter` Composable that works across all supported targets.
 

@@ -11,7 +11,8 @@
 
 ## 特性
 
-- **Android** 基于 [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) 按需光栅化，内置有界 LRU 文档缓存并支持 Android Studio Preview。
+- **Android** 基于 [AndroidSVG](https://bigbadaboom.github.io/androidsvg/) 按需光栅化，内置有界 LRU 文档缓存。
+- **Compose Preview** 支持在 Android Studio 的 `@Preview` 中直接使用 `SvgImage` 或 `rememberSvgPainter` 预览 SVG 资源，无需为预览单独编写加载逻辑。参见[画廊示例](composeApp/src/commonMain/kotlin/io/github/loshine/svg/example/App.kt#L44)。
 - **iOS、JVM、JS 和 Wasm** 通过 Compose Resources 选择 SVG 资源，使用 Skia 绘制。每个 Painter 都会缓存上次绘制的位图。
 - **统一 API**: 提供简单的 `rememberSvgPainter` Composable 函数，适用于所有支持的目标平台。
 
