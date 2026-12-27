@@ -99,16 +99,20 @@ Each pair shows **AndroidSVG on the left and desktop Skia on the right**. Both u
 The Android images come from Robolectric (API 35, native graphics) and the desktop images from the JVM on macOS arm64. iOS, JS and Wasm share the Skia rendering code but were not captured here. The table describes these specific samples.
 
 | SVG feature | AndroidSVG | Desktop Skia |
-| --- | --- | --- |
-| `preserveAspectRatio` | `meet` centers the full image, `slice` fills and crops, `none` stretches | Same layout in all three modes |
-| Class and ID selectors in `<style>` | Red cherries and a green leaf | Black cherries and leaf. The stem retains its inline style |
-| `solidColor` | Blue-violet fill and stroke | Gray fallback specified in the SVG |
-| `symbol` with `use` | Three hearts of different sizes on discs | Only the discs. Referencing a path directly with `use` works in the reuse sample |
-| `marker` | Dots and an arrowhead on the line | Line only |
-| `switch` | Green check mark from the fallback branch inside the ring | Empty ring |
-| `text`, `tspan`, `textPath`, `tref` | Colored letters, curved text and referenced text | Only the guides or the arc |
-| Embedded PNG in `image` and `feImage` | Color image in a square and a circle | The underlying cross and solid disc remain visible |
-| Masks, displacement and lighting | The masked curve is intact and the highlights are golden | The curve is clipped at the top and bottom, the waves shift and the highlights look paler |
+| --- | :---: | --- |
+| `preserveAspectRatio` | ✅ | ✅ |
+| Inline `style` | ✅ | ✅ |
+| `use` referencing `path` | ✅ | ✅ |
+| `mask` | ✅ | ⚠️ Top and bottom of the curve clipped |
+| `feDisplacementMap` | ✅ | ⚠️ Different wave pattern |
+| `feDiffuseLighting`, `feSpecularLighting` | ✅ | ⚠️ Paler highlights |
+| Class and ID selectors in `<style>` | ✅ | ❌ Fill colors ignored |
+| `solidColor` | ✅ | ❌ Gray fallback used |
+| `use` referencing `symbol` | ✅ | ❌ Hearts missing |
+| `marker` | ✅ | ❌ Dots and arrowhead missing |
+| `switch` | ✅ | ❌ Fallback check mark missing |
+| `text`, `tspan`, `textPath`, `tref` | ✅ | ❌ Text missing |
+| Embedded PNG in `image` and `feImage` | ✅ | ❌ Embedded image missing |
 
 **For consistent exports**, set key colors directly with `fill` and `stroke`. Convert lettering and arrowheads to paths when their appearance must stay fixed. See [reuse.svg](composeApp/src/commonMain/composeResources/drawable/reuse.svg) for path reuse. Android skips the entire filter if it contains `feConvolveMatrix`, `feDropShadow` or `feTile`. For shadows, see how [shadow.svg](composeApp/src/commonMain/composeResources/drawable/shadow.svg) combines blur, offset and merge operations.
 

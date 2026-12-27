@@ -99,16 +99,20 @@ fun MyIcon() {
 Android 图像由 Robolectric（API 35，原生图形模式）生成，桌面图像来自 macOS arm64 上的 JVM。iOS、JS 和 Wasm 共用 Skia 渲染代码，本次未在这些平台采集图像。下表只描述本次示例的实际表现。
 
 | SVG 特性 | AndroidSVG | 桌面 Skia |
-| --- | --- | --- |
-| `preserveAspectRatio` | `meet` 完整居中，`slice` 铺满裁切，`none` 拉伸 | 三种模式的构图与 Android 一致 |
-| `<style>` 中的类和 ID 选择器 | 红色樱桃、绿色叶片 | 果实和叶片为黑色，枝条的内联样式仍生效 |
-| `solidColor` | 蓝紫色填充和描边 | 使用 SVG 指定的灰色后备色 |
-| `symbol` 与 `use` | 三个圆内有大小不同的心形 | 只显示底圆。直接用 `use` 引用路径的示例正常 |
-| `marker` | 折线上有圆点和箭头 | 只显示折线 |
-| `switch` | 圆环内显示备用分支的绿色对勾 | 只显示圆环 |
-| `text`、`tspan`、`textPath`、`tref` | 显示彩色字母、弧形文字和引用文字 | 只显示辅助线或弧线 |
-| `image`、`feImage` 中的内嵌 PNG | 显示彩色图片和裁成圆形的图片 | 分别露出底层的叉号和纯色圆 |
-| 蒙版、位移和光照滤镜 | 波形蒙版保留完整曲线，光照偏金黄 | 曲线上下边缘被裁切，位移波形不同，光照偏浅 |
+| --- | :---: | --- |
+| `preserveAspectRatio` | ✅ | ✅ |
+| 内联 `style` | ✅ | ✅ |
+| `use` 引用 `path` | ✅ | ✅ |
+| `mask` | ✅ | ⚠️ 曲线上下边缘被裁切 |
+| `feDisplacementMap` | ✅ | ⚠️ 波形不同 |
+| `feDiffuseLighting`、`feSpecularLighting` | ✅ | ⚠️ 高光颜色偏浅 |
+| `<style>` 中的类和 ID 选择器 | ✅ | ❌ 未应用填充色 |
+| `solidColor` | ✅ | ❌ 显示灰色后备色 |
+| `use` 引用 `symbol` | ✅ | ❌ 心形缺失 |
+| `marker` | ✅ | ❌ 圆点和箭头缺失 |
+| `switch` | ✅ | ❌ 未显示备用分支的对勾 |
+| `text`、`tspan`、`textPath`、`tref` | ✅ | ❌ 文字缺失 |
+| `image`、`feImage` 内嵌 PNG | ✅ | ❌ 未显示内嵌图片 |
 
 **跨平台导出时**，建议将关键颜色直接写入 `fill` 和 `stroke`，把需要固定外观的文字和箭头转为路径。复用图形可参考 [reuse.svg](composeApp/src/commonMain/composeResources/drawable/reuse.svg)。Android 遇到 `feConvolveMatrix`、`feDropShadow` 或 `feTile` 时会跳过整个滤镜。需要阴影时可参考 [shadow.svg](composeApp/src/commonMain/composeResources/drawable/shadow.svg) 组合模糊、偏移和合并效果。
 
